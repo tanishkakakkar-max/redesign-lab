@@ -1,12 +1,12 @@
-import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments";
-import { EXAMPLE_TEE } from "../data/example";
-import { EXAMPLE_SNEAKER } from "../data/exampleShoe";
-import { applyEdits, ideaToLever } from "./edits";
-import type { ApparelProduct, FootwearProduct } from "./types";
-import { calculateLca } from "./lca";
-import { evaluateLevers, recommend } from "./recommend";
-import { LEVERS } from "./levers";
-import { validateBrainstorm } from "../../server/brainstorm";
+import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments.js";
+import { EXAMPLE_TEE } from "../data/example.js";
+import { EXAMPLE_SNEAKER } from "../data/exampleShoe.js";
+import { applyEdits, ideaToLever } from "./edits.js";
+import type { ApparelProduct, FootwearProduct } from "./types.js";
+import { calculateLca } from "./lca.js";
+import { evaluateLevers, recommend } from "./recommend.js";
+import { LEVERS } from "./levers.js";
+import { validateBrainstorm } from "../../server/brainstorm.js";
 
 const main = SEGMENTS.find((s) => s.id === "main")!;
 const good = {

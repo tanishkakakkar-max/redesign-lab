@@ -11,7 +11,7 @@
 // the modelled processing burden at India's grid (4.14 kWh/kg × 0.705 = 2.92 kg CO₂e, 29.2 MJ,
 // 8.3 L) was subtracted, with a floor of 30% of the old value. They remain placeholders.
 
-import type { AdhesiveKey, DyeKey, Inventory, InventoryKey, MaterialKey, PackKey, SoleKey, TransportMode } from "../lib/types";
+import type { AdhesiveKey, DyeKey, Inventory, InventoryKey, MaterialKey, PackKey, SoleKey, TransportMode } from "../lib/types.js";
 
 export const PLACEHOLDER = "placeholder";
 

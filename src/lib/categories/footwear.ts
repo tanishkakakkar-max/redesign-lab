@@ -1,14 +1,14 @@
 // Footwear (roadmap step 7): upper + sole + assembly. No washing stage; care is negligible at
 // screening level. Factors are mostly placeholders (src/data/factors.ts).
 
-import { EXAMPLE_SNEAKER } from "../../data/exampleShoe";
-import { ADHESIVES, KNITTING, MATERIALS, SOLES, SPINNING } from "../../data/factors";
-import { FOOTWEAR_LEVERS } from "../footwearLevers";
-import { GENERIC_LEVERS } from "../levers";
-import type { UsedSource } from "../sources";
-import type { FootwearProduct, Inventory } from "../types";
-import { addScaled, electricity, endOfLife, freight, INVENTORY_KEYS, packaging, sharedSources, zeroInventory } from "./shared";
-import type { CategoryDef } from "./types";
+import { EXAMPLE_SNEAKER } from "../../data/exampleShoe.js";
+import { ADHESIVES, KNITTING, MATERIALS, SOLES, SPINNING } from "../../data/factors.js";
+import { FOOTWEAR_LEVERS } from "../footwearLevers.js";
+import { GENERIC_LEVERS } from "../levers.js";
+import type { UsedSource } from "../sources.js";
+import type { FootwearProduct, Inventory } from "../types.js";
+import { addScaled, electricity, endOfLife, freight, INVENTORY_KEYS, packaging, sharedSources, zeroInventory } from "./shared.js";
+import type { CategoryDef } from "./types.js";
 
 const STAGES = [
   { key: "upper", name: "Upper materials" },

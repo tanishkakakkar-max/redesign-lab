@@ -2,13 +2,13 @@
 // product edits. Every idea is validated with ideaToLever (src/lib/edits.ts); ideas that can't be
 // expressed as edits are returned with the reason. Scores are Claude's proposal and labelled so.
 
-import { askClaude, extractJson } from "./claude";
-import { EF_CATEGORIES } from "../src/data/ef";
-import { ADHESIVES, DYE, GRID, MATERIALS, PACKAGING, SOLES, TRANSPORT } from "../src/data/factors";
-import { categoryOf } from "../src/lib/categories";
-import { ideaToLever, OPS_BY_CATEGORY } from "../src/lib/edits";
-import { calculateLca, hotspots, stagesOf, weightedScores } from "../src/lib/lca";
-import type { Product } from "../src/lib/types";
+import { askClaude, extractJson } from "./claude.js";
+import { EF_CATEGORIES } from "../src/data/ef.js";
+import { ADHESIVES, DYE, GRID, MATERIALS, PACKAGING, SOLES, TRANSPORT } from "../src/data/factors.js";
+import { categoryOf } from "../src/lib/categories/index.js";
+import { ideaToLever, OPS_BY_CATEGORY } from "../src/lib/edits.js";
+import { calculateLca, hotspots, stagesOf, weightedScores } from "../src/lib/lca.js";
+import type { Product } from "../src/lib/types.js";
 
 /** One line of documentation per edit operation, shown to Claude for the product's category. */
 const OP_DOCS: Record<string, string> = {

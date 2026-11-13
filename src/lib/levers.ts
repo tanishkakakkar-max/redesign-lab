@@ -3,9 +3,9 @@
 // citation is saved (roadmap step 3). Apparel levers are guarded so they only apply to
 // apparel; GENERIC_LEVERS work for every category. Footwear levers: footwearLevers.ts.
 
-import { GRID } from "../data/factors";
-import { FOOTWEAR_CONFLICTS, FOOTWEAR_VARIANTS } from "./footwearLevers";
-import { type ApparelProduct, isApparel, type Lever, type MaterialKey, type Product } from "./types";
+import { GRID } from "../data/factors.js";
+import { FOOTWEAR_CONFLICTS, FOOTWEAR_VARIANTS } from "./footwearLevers.js";
+import { type ApparelProduct, isApparel, type Lever, type MaterialKey, type Product } from "./types.js";
 
 const clone = (p: ApparelProduct): ApparelProduct => structuredClone(p);
 const has = (p: ApparelProduct, m: MaterialKey) => p.materials.some((l) => l.material === m && l.percent > 0);

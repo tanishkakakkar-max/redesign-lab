@@ -14,7 +14,7 @@
 //                 fossil-fuel combustion (ozone depletion, radiation, smog, particulates, acidification, minerals)
 // Everything not "direct" is a placeholder and the UI says so.
 
-import type { CategoryKey, Impacts, Inventory } from "../lib/types";
+import type { CategoryKey, Impacts, Inventory } from "../lib/types.js";
 
 export type EfBasis = "direct" | "converted" | "proxy";
 export type EfGroup = "Climate & energy" | "Air quality" | "Water & nutrients" | "Land & ecosystems" | "Human health" | "Resources";

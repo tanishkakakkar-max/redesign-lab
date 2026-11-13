@@ -3,11 +3,11 @@
 // categories (src/data/ef.ts). Pure functions only, so it can move behind an API (or be replaced
 // by Brightway) later.
 
-import { characterise, EF_CATEGORIES } from "../data/ef";
-import { INDICATORS } from "../data/factors";
-import { categoryOf } from "./categories";
-import { addScaled, zeroInventory } from "./categories/shared";
-import type { CategoryKey, ImpactMetric, Impacts, Inventory, InventoryKey, LcaResult, Product, StageKey } from "./types";
+import { characterise, EF_CATEGORIES } from "../data/ef.js";
+import { INDICATORS } from "../data/factors.js";
+import { categoryOf } from "./categories/index.js";
+import { addScaled, zeroInventory } from "./categories/shared.js";
+import type { CategoryKey, ImpactMetric, Impacts, Inventory, InventoryKey, LcaResult, Product, StageKey } from "./types.js";
 
 export { zeroInventory };
 export const CATEGORY_KEYS = EF_CATEGORIES.map((c) => c.key) as CategoryKey[];

@@ -4,8 +4,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { CitationStore, CitedValue } from "../../src/lib/citations";
-import { buildBm25, type Chunk, type Citation, type Retriever } from "../../src/lib/retrieval";
+import type { CitationStore, CitedValue } from "../../src/lib/citations.js";
+import { buildBm25, type Chunk, type Citation, type Retriever } from "../../src/lib/retrieval.js";
 
 export type { CitationStore, CitedValue };
 

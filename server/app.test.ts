@@ -1,7 +1,7 @@
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import { accessGranted, createApp } from "./app";
-import { createStore } from "./storage";
+import { accessGranted, createApp } from "./app.js";
+import { createStore } from "./storage.js";
 
 async function withServer(env: Record<string, string | undefined>, fn: (base: string) => Promise<void>) {
   const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));

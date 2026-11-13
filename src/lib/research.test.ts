@@ -1,7 +1,7 @@
-import { applyCitations, applyThresholdCitations, type CitationStore } from "./citations";
-import { LEVERS } from "./levers";
-import { buildBm25, chunkPages, citationMatches, tokenize } from "./retrieval";
-import { DEFAULT_SETTINGS } from "../data/segments";
+import { applyCitations, applyThresholdCitations, type CitationStore } from "./citations.js";
+import { LEVERS } from "./levers.js";
+import { buildBm25, chunkPages, citationMatches, tokenize } from "./retrieval.js";
+import { DEFAULT_SETTINGS } from "../data/segments.js";
 
 const pages = [
   { file: "weber.pdf", title: "Price thresholds and Weber's law", page: 3, text: "Consumers rarely notice a price increase below the just noticeable difference. In our study the Weber fraction for price was about 8 percent." },

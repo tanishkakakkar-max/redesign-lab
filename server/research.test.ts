@@ -1,12 +1,12 @@
-import { validate } from "./claudeCritic";
-import { EXAMPLE_TEE } from "../src/data/example";
-import { DEFAULT_SETTINGS, SEGMENTS } from "../src/data/segments";
-import { buildRequest, startLoop } from "../src/lib/critiqueLoop";
-import { LEVERS } from "../src/lib/levers";
+import { validate } from "./claudeCritic.js";
+import { EXAMPLE_TEE } from "../src/data/example.js";
+import { DEFAULT_SETTINGS, SEGMENTS } from "../src/data/segments.js";
+import { buildRequest, startLoop } from "../src/lib/critiqueLoop.js";
+import { LEVERS } from "../src/lib/levers.js";
 
 const main = SEGMENTS.find((s) => s.id === "main")!;
-import { validateProposal } from "./research/propose";
-import { buildBm25, chunkPages } from "../src/lib/retrieval";
+import { validateProposal } from "./research/propose.js";
+import { buildBm25, chunkPages } from "../src/lib/retrieval.js";
 
 const hits = buildBm25(chunkPages([
   { file: "w.pdf", title: "Price thresholds", page: 3, text: "Consumers rarely notice a price increase below eight percent in apparel categories." },

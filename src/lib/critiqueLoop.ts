@@ -15,18 +15,18 @@
 //   - "Not worth it" is a valid outcome; the round limit defaults to 5.
 // The critic is injected so the loop is testable without the network. Pure: no fetch, no React.
 
-import { personasFor, type Persona, type RoleId } from "../data/personas";
-import { categoryOf } from "./categories";
-import { type ChangeRow, NO_DATA } from "./changeTable";
-import type { CitationStore } from "./citations";
+import { personasFor, type Persona, type RoleId } from "../data/personas.js";
+import { categoryOf } from "./categories/index.js";
+import { type ChangeRow, NO_DATA } from "./changeTable.js";
+import type { CitationStore } from "./citations.js";
 import {
   BEHAVIOUR_INFO, type BehaviourKey, type BehaviourParam, type Design, designKey, type DesignEval, evaluateDesign,
-} from "./design";
-import { baseLeverId, buildVariant, conflicts, leverAmount, VARIANTS } from "./levers";
-import { equationText } from "./perceivedValue";
-import { recommend } from "./recommend";
-import type { Citation } from "./retrieval";
-import { isFootwear, type Lever, type PerceptionDim, type Product, type PvSettings, type Segment } from "./types";
+} from "./design.js";
+import { baseLeverId, buildVariant, conflicts, leverAmount, VARIANTS } from "./levers.js";
+import { equationText } from "./perceivedValue.js";
+import { recommend } from "./recommend.js";
+import type { Citation } from "./retrieval.js";
+import { isFootwear, type Lever, type PerceptionDim, type Product, type PvSettings, type Segment } from "./types.js";
 
 export type Verdict = "accept" | "accept-tradeoff" | "reject";
 

@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Product, PvSettings } from "../src/lib/types";
+import type { Product, PvSettings } from "../src/lib/types.js";
 
 export interface DesignSummary {
   singleScore_uPt: number;

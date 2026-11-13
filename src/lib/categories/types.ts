@@ -1,5 +1,5 @@
-import type { UsedSource } from "../sources";
-import type { Inventory, Lever, Product, ProductCategory } from "../types";
+import type { UsedSource } from "../sources.js";
+import type { Inventory, Lever, Product, ProductCategory } from "../types.js";
 
 /**
  * A product category defines its own stages, inputs, inventory model and levers. The engine

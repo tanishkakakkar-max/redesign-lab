@@ -3,8 +3,8 @@
 // Citations are saved in research/citations.json via the API. A citation with a `value` overrides
 // the assumed score, so research actually feeds the scoring; scores without one are "assumed".
 
-import type { Citation } from "./retrieval";
-import type { Lever, PerceptionDim, PvSettings } from "./types";
+import type { Citation } from "./retrieval.js";
+import type { Lever, PerceptionDim, PvSettings } from "./types.js";
 
 export interface CitedValue extends Citation {
   /** The value the citation supports (noticeability 0–3, or a threshold in %), if any. */

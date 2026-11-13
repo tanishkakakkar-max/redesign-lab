@@ -6,7 +6,7 @@
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createApp } from "./app";
+import { createApp } from "./app.js";
 
 const app = createApp();
 

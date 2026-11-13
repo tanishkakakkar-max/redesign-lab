@@ -2,12 +2,12 @@
 // is only accepted if it can be expressed as a list of these edits; it then becomes an ordinary
 // Lever whose effect comes from a real LCA, never from the model's estimate. Pure.
 
-import { ADHESIVES, DYE, GRID, MATERIALS, PACKAGING, SOLES, TRANSPORT } from "../data/factors";
+import { ADHESIVES, DYE, GRID, MATERIALS, PACKAGING, SOLES, TRANSPORT } from "../data/factors.js";
 import {
   type AdhesiveKey, type ApparelProduct, type DyeKey, type FootwearProduct, isFootwear, type Lever, type MaterialKey,
   type MaterialLine, type PackKey, type PerceptionDim, type Product, type ProductCategory, type SoleKey, type SoleLine,
   type TransportMode, type WashTemp,
-} from "./types";
+} from "./types.js";
 
 export type ProductEdit =
   // ---- any category ----

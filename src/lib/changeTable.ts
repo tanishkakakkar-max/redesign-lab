@@ -3,10 +3,10 @@
 // JND is relative (Weber's law), so % changes are computed from this product's own baseline.
 // Pure.
 
-import { categoryOf } from "./categories";
-import { citationLabel, type CitationStore } from "./citations";
-import { DYE, MATERIALS, PACKAGING, SOLES } from "../data/factors";
-import { isFootwear, type LcaResult, type Lever, type PerceptionDim, type Product, type PvScore, type PvSettings } from "./types";
+import { categoryOf } from "./categories/index.js";
+import { citationLabel, type CitationStore } from "./citations.js";
+import { DYE, MATERIALS, PACKAGING, SOLES } from "../data/factors.js";
+import { isFootwear, type LcaResult, type Lever, type PerceptionDim, type Product, type PvScore, type PvSettings } from "./types.js";
 
 export const NO_DATA = "No data - assumption";
 

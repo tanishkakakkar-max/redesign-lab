@@ -1,14 +1,14 @@
-import { EXAMPLE_TEE } from "../data/example";
-import { EXAMPLE_SNEAKER } from "../data/exampleShoe";
-import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments";
-import { categoryOf, CATEGORY_DEFS, leversFor } from "./categories";
-import { finalOutput, offlineCritic, runAuto, startLoop } from "./critiqueLoop";
-import { calculateLca, stagesOf } from "./lca";
-import { buildVariant, LEVERS } from "./levers";
-import { evaluateLevers, recommend } from "./recommend";
-import { buildReport } from "./report";
-import { usedSources } from "./sources";
-import type { ApparelProduct, FootwearProduct } from "./types";
+import { EXAMPLE_TEE } from "../data/example.js";
+import { EXAMPLE_SNEAKER } from "../data/exampleShoe.js";
+import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments.js";
+import { categoryOf, CATEGORY_DEFS, leversFor } from "./categories/index.js";
+import { finalOutput, offlineCritic, runAuto, startLoop } from "./critiqueLoop.js";
+import { calculateLca, stagesOf } from "./lca.js";
+import { buildVariant, LEVERS } from "./levers.js";
+import { evaluateLevers, recommend } from "./recommend.js";
+import { buildReport } from "./report.js";
+import { usedSources } from "./sources.js";
+import type { ApparelProduct, FootwearProduct } from "./types.js";
 
 const main = SEGMENTS.find((s) => s.id === "main")!;
 

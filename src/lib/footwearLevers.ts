@@ -2,7 +2,7 @@
 // recalculated for real. Noticeability scores are placeholders ("assumed") like apparel's.
 // Self-contained (no import from levers.ts) so levers.ts can register the variants.
 
-import { isFootwear, type FootwearProduct, type Lever, type MaterialKey, type Product, type SoleKey } from "./types";
+import { isFootwear, type FootwearProduct, type Lever, type MaterialKey, type Product, type SoleKey } from "./types.js";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const clone = (p: FootwearProduct): FootwearProduct => structuredClone(p);

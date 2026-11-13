@@ -4,13 +4,13 @@
 // Keep this prompt in sync with the skill. All output is validated before it touches scores; the
 // honesty rules are enforced again in code (src/lib/critiqueLoop.ts enforceHonesty).
 
-import type { RoleId } from "../src/data/personas";
-import type { Critic, CritiqueRequest, CritiqueResponse, PanelEntry, Revision } from "../src/lib/critiqueLoop";
-import { BEHAVIOUR_INFO, type BehaviourKey } from "../src/lib/design";
-import { citationMatches, DIMENSION_QUERIES, type Hit } from "../src/lib/retrieval";
-import type { PerceptionDim } from "../src/lib/types";
-import { askClaude, extractJson } from "./claude";
-import { getRetriever } from "./research/store";
+import type { RoleId } from "../src/data/personas.js";
+import type { Critic, CritiqueRequest, CritiqueResponse, PanelEntry, Revision } from "../src/lib/critiqueLoop.js";
+import { BEHAVIOUR_INFO, type BehaviourKey } from "../src/lib/design.js";
+import { citationMatches, DIMENSION_QUERIES, type Hit } from "../src/lib/retrieval.js";
+import type { PerceptionDim } from "../src/lib/types.js";
+import { askClaude, extractJson } from "./claude.js";
+import { getRetriever } from "./research/store.js";
 
 const DIMS: PerceptionDim[] = ["price", "quality", "look", "convenience", "eco", "longevity", "feel"];
 const VERDICTS = ["accept", "accept-tradeoff", "reject"] as const;

@@ -5,8 +5,8 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { extractText, getDocumentProxy, getMeta } from "unpdf";
-import { chunkPages, type PageText } from "../../src/lib/retrieval";
-import { INDEX_PATH, RESEARCH_DIR, type ResearchIndex } from "./store";
+import { chunkPages, type PageText } from "../../src/lib/retrieval.js";
+import { INDEX_PATH, RESEARCH_DIR, type ResearchIndex } from "./store.js";
 
 async function readPdf(file: string): Promise<PageText[]> {
   const buf = new Uint8Array(await readFile(path.join(RESEARCH_DIR, file)));

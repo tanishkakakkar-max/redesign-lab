@@ -1,14 +1,14 @@
 // Full report of one design (roadmap step 6): inputs, LCA by stage, the PV equation, critique
 // rounds and every data source. Pure and JSON-serialisable: used for JSON/PDF export and saving.
 
-import { EF_CATEGORIES, EF_SOURCE } from "../data/ef";
-import { INDICATORS, isPlaceholder } from "../data/factors";
-import { categoryOf } from "./categories";
-import { citationLabel } from "./citations";
-import { singleScore, stagesOf, weightedScores } from "./lca";
-import { equationText } from "./perceivedValue";
-import { citation, usedSources } from "./sources";
-import type { LcaResult, Lever, Product, PvSettings, Recommendation, Segment } from "./types";
+import { EF_CATEGORIES, EF_SOURCE } from "../data/ef.js";
+import { INDICATORS, isPlaceholder } from "../data/factors.js";
+import { categoryOf } from "./categories/index.js";
+import { citationLabel } from "./citations.js";
+import { singleScore, stagesOf, weightedScores } from "./lca.js";
+import { equationText } from "./perceivedValue.js";
+import { citation, usedSources } from "./sources.js";
+import type { LcaResult, Lever, Product, PvSettings, Recommendation, Segment } from "./types.js";
 
 export const REPORT_DISCLAIMER = "Screening-level LCA, not verified. Not ISO 14040/44 compliant; do not use for public comparative claims.";
 

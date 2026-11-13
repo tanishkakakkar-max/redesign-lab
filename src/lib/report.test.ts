@@ -1,8 +1,8 @@
-import { EXAMPLE_TEE } from "../data/example";
-import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments";
-import { calculateLca } from "./lca";
-import { evaluateLevers, recommend } from "./recommend";
-import { buildReport } from "./report";
+import { EXAMPLE_TEE } from "../data/example.js";
+import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments.js";
+import { calculateLca } from "./lca.js";
+import { evaluateLevers, recommend } from "./recommend.js";
+import { buildReport } from "./report.js";
 
 const main = SEGMENTS.find((s) => s.id === "main")!;
 

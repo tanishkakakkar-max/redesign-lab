@@ -1,4 +1,4 @@
-import type { ApparelProduct } from "../lib/types";
+import type { ApparelProduct } from "../lib/types.js";
 
 /** Example product used to prefill the form and as the test fixture. Not a real brand's data. */
 export const EXAMPLE_TEE: ApparelProduct = {

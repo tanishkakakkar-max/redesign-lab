@@ -116,7 +116,7 @@ export interface Lever {
   /** Optional citation for the noticeability scores (fill via JND research). */
   source?: string;
   /** For AI-brainstormed levers: the structured product edits it applies (roadmap step 5). */
-  edits?: import("./edits").ProductEdit[];
+  edits?: import("./edits.js").ProductEdit[];
   /** Research citations per noticeability dimension (roadmap step 3); dimensions without one are "assumed". */
   citations?: Partial<Record<PerceptionDim, { paper: string; page: number; quote?: string; value?: number }>>;
 }

@@ -1,4 +1,4 @@
-import type { FootwearProduct } from "../lib/types";
+import type { FootwearProduct } from "../lib/types.js";
 
 /**
  * Example footwear product. Not a real brand's data. Assembly energy is set so the example lands

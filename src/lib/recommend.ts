@@ -1,10 +1,10 @@
 // Evaluate each lever alone, then build a bundle greedily (best perceived value first).
 
-import { calculateLca, impactCut as cutOf } from "./lca";
-import { leversFor } from "./categories";
-import { conflicts } from "./levers";
-import { scorePerceivedValue } from "./perceivedValue";
-import type { Lever, LeverEvaluation, PerceptionDim, Product, PvSettings, Recommendation, SegmentWeights } from "./types";
+import { calculateLca, impactCut as cutOf } from "./lca.js";
+import { leversFor } from "./categories/index.js";
+import { conflicts } from "./levers.js";
+import { scorePerceivedValue } from "./perceivedValue.js";
+import type { Lever, LeverEvaluation, PerceptionDim, Product, PvSettings, Recommendation, SegmentWeights } from "./types.js";
 
 /** A lever with PV at or above this may cross the price JND, and the UI says so. */
 export const JUSTIFY_OVER_JND_PV = 1.0;

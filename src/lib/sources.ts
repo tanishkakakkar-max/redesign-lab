@@ -1,9 +1,9 @@
 // Which data sources a product's LCA rests on. Pure: used by the UI tooltips and exports.
 
-import { isPlaceholder, type SourceRef } from "../data/factors";
-import { categoryOf } from "./categories";
-import { EF_CATEGORIES } from "../data/ef";
-import type { CategoryKey, InventoryKey, Product, StageKey } from "./types";
+import { isPlaceholder, type SourceRef } from "../data/factors.js";
+import { categoryOf } from "./categories/index.js";
+import { EF_CATEGORIES } from "../data/ef.js";
+import type { CategoryKey, InventoryKey, Product, StageKey } from "./types.js";
 
 export interface UsedSource {
   id: string;

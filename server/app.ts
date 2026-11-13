@@ -12,16 +12,16 @@
 import "dotenv/config";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { timingSafeEqual } from "node:crypto";
-import { claudeCritic } from "./claudeCritic";
-import { personasFor } from "../src/data/personas";
-import { categoryOf } from "../src/lib/categories";
-import { offlineCritic, type CritiqueRequest } from "../src/lib/critiqueLoop";
-import { DIMENSION_QUERIES, THRESHOLD_QUERIES } from "../src/lib/retrieval";
-import type { PerceptionDim, Product } from "../src/lib/types";
-import { proposeWithClaude, type Target } from "./research/propose";
-import { brainstorm } from "./brainstorm";
-import { checkDesignInput, createStore, type DesignInput, isProductShape } from "./storage";
-import { type CitationStore, type CitedValue, getIndex, getRetriever, isIndexedPage, loadCitations, loadIndex, saveCitations } from "./research/store";
+import { claudeCritic } from "./claudeCritic.js";
+import { personasFor } from "../src/data/personas.js";
+import { categoryOf } from "../src/lib/categories/index.js";
+import { offlineCritic, type CritiqueRequest } from "../src/lib/critiqueLoop.js";
+import { DIMENSION_QUERIES, THRESHOLD_QUERIES } from "../src/lib/retrieval.js";
+import type { PerceptionDim, Product } from "../src/lib/types.js";
+import { proposeWithClaude, type Target } from "./research/propose.js";
+import { brainstorm } from "./brainstorm.js";
+import { checkDesignInput, createStore, type DesignInput, isProductShape } from "./storage.js";
+import { type CitationStore, type CitedValue, getIndex, getRetriever, isIndexedPage, loadCitations, loadIndex, saveCitations } from "./research/store.js";
 
 /** Constant-time check of the x-access-code header against ACCESS_CODE (if set). */
 export function accessGranted(header: unknown, code = process.env.ACCESS_CODE): boolean {

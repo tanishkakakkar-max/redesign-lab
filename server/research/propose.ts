@@ -2,9 +2,9 @@
 // retrieved passages. Output is untrusted: the citation must point at one of the passages shown,
 // the quote must appear in that passage, and the value must be in range.
 
-import { askClaude, extractJson } from "../claude";
-import type { Hit } from "../../src/lib/retrieval";
-import type { CitedValue } from "./store";
+import { askClaude, extractJson } from "../claude.js";
+import type { Hit } from "../../src/lib/retrieval.js";
+import type { CitedValue } from "./store.js";
 
 export type Target =
   | { kind: "lever"; leverId: string; leverName: string; leverNote: string; dim: string; current: number }

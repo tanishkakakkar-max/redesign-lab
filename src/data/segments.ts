@@ -1,4 +1,4 @@
-import type { PvSettings, Segment } from "../lib/types";
+import type { PvSettings, Segment } from "../lib/types.js";
 
 // Weights say how much each perception dimension matters to a segment.
 // Placeholders: calibrate from survey/conjoint data or the JND research corpus.

@@ -1,12 +1,12 @@
-import { EXAMPLE_TEE } from "../data/example";
-import { CHAR, characterise, EF_CATEGORIES } from "../data/ef";
-import { DYE, GRID, MATERIALS, PLACEHOLDER, TRANSPORT } from "../data/factors";
-import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments";
-import { averageCut, calculateLca, cutsPerWear, hotspots, impactCut, singleScore, singleScoreCut, weightedScores } from "./lca";
-import { buildVariant, conflicts, LEVERS, VARIANTS } from "./levers";
-import { equationText, scorePerceivedValue } from "./perceivedValue";
-import { evaluateLevers, recommend } from "./recommend";
-import { placeholderCategories, usedSources } from "./sources";
+import { EXAMPLE_TEE } from "../data/example.js";
+import { CHAR, characterise, EF_CATEGORIES } from "../data/ef.js";
+import { DYE, GRID, MATERIALS, PLACEHOLDER, TRANSPORT } from "../data/factors.js";
+import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments.js";
+import { averageCut, calculateLca, cutsPerWear, hotspots, impactCut, singleScore, singleScoreCut, weightedScores } from "./lca.js";
+import { buildVariant, conflicts, LEVERS, VARIANTS } from "./levers.js";
+import { equationText, scorePerceivedValue } from "./perceivedValue.js";
+import { evaluateLevers, recommend } from "./recommend.js";
+import { placeholderCategories, usedSources } from "./sources.js";
 
 const main = SEGMENTS.find((s) => s.id === "main")!;
 

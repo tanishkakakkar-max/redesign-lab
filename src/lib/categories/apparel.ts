@@ -1,12 +1,12 @@
 // Apparel: the original Redesign Lab model, unchanged (roadmap step 7 only moved it here).
 
-import { EXAMPLE_TEE } from "../../data/example";
-import { APPAREL_STAGES, DYE, GRID, KNITTING, LAUNDRY, MATERIALS, SPINNING } from "../../data/factors";
-import { LEVERS } from "../levers";
-import type { UsedSource } from "../sources";
-import type { ApparelProduct, Inventory } from "../types";
-import { addScaled, electricity, endOfLife, freight, INVENTORY_KEYS, packaging, sharedSources, zeroInventory } from "./shared";
-import type { CategoryDef } from "./types";
+import { EXAMPLE_TEE } from "../../data/example.js";
+import { APPAREL_STAGES, DYE, GRID, KNITTING, LAUNDRY, MATERIALS, SPINNING } from "../../data/factors.js";
+import { LEVERS } from "../levers.js";
+import type { UsedSource } from "../sources.js";
+import type { ApparelProduct, Inventory } from "../types.js";
+import { addScaled, electricity, endOfLife, freight, INVENTORY_KEYS, packaging, sharedSources, zeroInventory } from "./shared.js";
+import type { CategoryDef } from "./types.js";
 
 export const apparel: CategoryDef<ApparelProduct> = {
   id: "apparel",

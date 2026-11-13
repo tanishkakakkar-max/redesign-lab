@@ -3,14 +3,14 @@
 // the behaviour parameters the panel predicted), scores perceived value and builds the JND change
 // table. Pure.
 
-import { categoryOf } from "./categories";
-import { type ChangeRow, buildChangeTable, jndCheck, type JndCheck } from "./changeTable";
-import type { CitationStore } from "./citations";
-import { calculateLca, impactCut as cutOf } from "./lca";
-import { scorePerceivedValue } from "./perceivedValue";
+import { categoryOf } from "./categories/index.js";
+import { type ChangeRow, buildChangeTable, jndCheck, type JndCheck } from "./changeTable.js";
+import type { CitationStore } from "./citations.js";
+import { calculateLca, impactCut as cutOf } from "./lca.js";
+import { scorePerceivedValue } from "./perceivedValue.js";
 import {
   isApparel, type LcaResult, type Lever, type PerceptionDim, type Product, type PvScore, type PvSettings, type SegmentWeights,
-} from "./types";
+} from "./types.js";
 
 export interface Design {
   leverIds: string[];

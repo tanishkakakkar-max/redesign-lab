@@ -1,4 +1,4 @@
-import type { PerceptionDim, ProductCategory } from "../lib/types";
+import type { PerceptionDim, ProductCategory } from "../lib/types.js";
 
 // Critique panel: the five roles from .claude/skills/redesign-critique-loop/SKILL.md, adapted to the
 // product category and customer segment. Every panel always has all five roles.

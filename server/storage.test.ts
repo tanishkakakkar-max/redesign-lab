@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { EXAMPLE_TEE } from "../src/data/example";
-import { DEFAULT_SETTINGS } from "../src/data/segments";
-import { checkDesignInput, type DesignInput, FileStore, SupabaseStore } from "./storage";
+import { EXAMPLE_TEE } from "../src/data/example.js";
+import { DEFAULT_SETTINGS } from "../src/data/segments.js";
+import { checkDesignInput, type DesignInput, FileStore, SupabaseStore } from "./storage.js";
 
 const input: DesignInput = {
   name: "Tee v1", product: EXAMPLE_TEE, segmentId: "main", settings: DEFAULT_SETTINGS, aiIdeas: [],

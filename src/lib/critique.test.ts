@@ -1,18 +1,18 @@
 // Tests for the critique loop against .claude/skills/redesign-critique-loop/SKILL.md, using mock critics.
 
-import { EXAMPLE_TEE } from "../data/example";
-import { EXAMPLE_SNEAKER } from "../data/exampleShoe";
-import type { RoleId } from "../data/personas";
-import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments";
-import { leversFor } from "./categories";
-import { ASSUMED_JND, buildChangeTable, jndCheck, NO_DATA } from "./changeTable";
+import { EXAMPLE_TEE } from "../data/example.js";
+import { EXAMPLE_SNEAKER } from "../data/exampleShoe.js";
+import type { RoleId } from "../data/personas.js";
+import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments.js";
+import { leversFor } from "./categories/index.js";
+import { ASSUMED_JND, buildChangeTable, jndCheck, NO_DATA } from "./changeTable.js";
 import {
   type Critic, type CritiqueResponse, critiqueRound, decide, DEFAULT_ROUND_LIMIT, effectiveVerdict, evaluate, finalOutput,
   type LoopState, loopLog, offlineCritic, type PanelEntry, runAuto, startLoop,
-} from "./critiqueLoop";
-import { evaluateDesign } from "./design";
-import { calculateLca } from "./lca";
-import { LEVERS } from "./levers";
+} from "./critiqueLoop.js";
+import { evaluateDesign } from "./design.js";
+import { calculateLca } from "./lca.js";
+import { LEVERS } from "./levers.js";
 
 const main = SEGMENTS.find((s) => s.id === "main")!;
 const ROLES: RoleId[] = ["price", "convenience", "loyalist", "eco-intender", "business"];

@@ -1,7 +1,7 @@
 // Perceived value = perceived benefit − perceived sacrifice.
 // Every term carries its formula so the UI can show exactly how the number was built.
 
-import type { PerceptionDim, PvScore, PvSettings, SegmentWeights, Term } from "./types";
+import type { PerceptionDim, PvScore, PvSettings, SegmentWeights, Term } from "./types.js";
 
 export interface PvInput {
   /** Average impact cut per wear, % (positive = better) */

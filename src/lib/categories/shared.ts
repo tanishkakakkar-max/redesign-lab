@@ -3,9 +3,9 @@
 
 import {
   ELECTRICITY_PROXY, END_OF_LIFE, GRID, gridIntensity, PACKAGING, type SourceRef, TRANSPORT, TRANSPORT_PROXY,
-} from "../../data/factors";
-import type { UsedSource } from "../sources";
-import type { BaseProduct, Inventory, InventoryKey } from "../types";
+} from "../../data/factors.js";
+import type { UsedSource } from "../sources.js";
+import type { BaseProduct, Inventory, InventoryKey } from "../types.js";
 
 export const INVENTORY_KEYS: InventoryKey[] = ["co2", "water", "land", "eutro", "tox", "fossil"];
 
