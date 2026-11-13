@@ -49,6 +49,20 @@ supabase/       schema.sql (products, runs, critique_logs)
 research/       JND paper PDFs (gitignored) + citations.json (committed)
 ```
 
+## Project skill: redesign-critique-loop
+`.claude/skills/redesign-critique-loop/SKILL.md` is the source of truth for how redesigns are critiqued:
+five personas (price-sensitive regular, convenience-first user, habit-driven loyalist, lapsed
+eco-intender, business-side critic), a JND change table, Accept / Accept with trade-off / Reject
+verdicts, no conceding to persuasion, no softening, behaviour parameters that feed the LCA, and a
+5-round limit.
+- Use the skill directly when I ask you to critique a specific redesign in chat.
+- The app's automated loop (`src/lib/critiqueLoop.ts`, `server/claudeCritic.ts`) is a simplified
+  version of it. When you change the critique loop, move it closer to the skill, not away from it,
+  and keep the SYSTEM prompt in claudeCritic.ts in sync with the skill.
+- Known gap: the app's loop (built from the earlier roadmap step 4) still uses segment personas from
+  personas.ts, objections as score deltas, and a 2-holding-rounds stop. It does not yet have the five
+  roles, per-persona verdicts, the change table, interactive pauses or behaviour parameters.
+
 ## Adding a product category
 Add its Product type to the `Product` union in types.ts, write a `CategoryDef` in src/lib/categories/, register it in
 `CATEGORY_DEFS`, add its edit ops to `OPS_BY_CATEGORY` (edits.ts) and its form fields to ProductForm. Existing

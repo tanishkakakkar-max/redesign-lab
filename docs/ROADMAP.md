@@ -30,13 +30,25 @@ the project folder. Commit after each step once `npm test` passes.
 > JND threshold in the UI must then show a citation (paper, page). Thresholds without a citation are
 > labelled "assumed".
 
-## 4. Critique loop upgrades
+## 4. Critique loop: match the redesign-critique-loop skill
 
-> Make the critique loop in `src/lib/critiqueLoop.ts` stronger: let me define personas (name, segment,
-> priorities, a quote) in `src/data/personas.ts`; add a business persona that can veto levers for cost
-> or supply-chain reasons; let the critic propose a NEW lever variant (e.g. "30% recycled instead of
-> 50%") that the engine then evaluates; stop when the design holds for two rounds in a row. Log every
-> round to JSON and let me download it.
+> Read `.claude/skills/redesign-critique-loop/SKILL.md`. Rebuild the app's critique loop so it follows
+> that skill as closely as an app can:
+> - Put the five personas in `src/data/personas.ts`, adapted per product category and segment.
+> - Show a change table per round: attribute, baseline, redesign, % change, benefit/sacrifice, JND
+>   threshold, source, over/under. Use the JND data from step 3; mark missing ones "No data - assumption".
+> - Each persona returns a verdict (Accept / Accept with logged trade-off / Reject) and one objection.
+> - The critic proposes a concrete revision that changes the design (e.g. a new lever variant like
+>   "30% recycled instead of 50%" or a price change), which the engine then evaluates for real.
+> - Interactive mode: pause after each round and let me accept the revision, overrule a persona, add a
+>   counterargument, or change direction. Keep an automatic mode too.
+> - Behaviour parameters (care-label compliance, wears before discard, adoption, customer loss) are
+>   recorded with confidence levels and fed back into the LCA recalculation.
+> - Enforce the honesty rules: no conceding without a design change, no softening, over-JND sacrifices
+>   rejected unless an over-JND benefit outweighs them, "not worth it" is a valid result, 5-round limit.
+> - Final output matches the skill's: final redesign, change table, behaviour parameters, scored value
+>   equation with weights and arithmetic, decision trail, unresolved issues, smallest real-world test.
+> Add tests for the honesty rules using a mock critic.
 
 ## 5. AI-brainstormed levers
 
