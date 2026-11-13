@@ -2,7 +2,7 @@
 // product edits. Every idea is validated with ideaToLever (src/lib/edits.ts); ideas that can't be
 // expressed as edits are returned with the reason. Scores are Claude's proposal and labelled so.
 
-import Anthropic from "@anthropic-ai/sdk";
+import { askClaude, extractJson } from "./claude";
 import { EF_CATEGORIES } from "../src/data/ef";
 import { ADHESIVES, DYE, GRID, MATERIALS, PACKAGING, SOLES, TRANSPORT } from "../src/data/factors";
 import { categoryOf } from "../src/lib/categories";
@@ -79,17 +79,8 @@ export async function brainstorm(product: Product, existing: { id: string; name:
     },
   };
 
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  const msg = await client.messages.create({
-    model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
-    max_tokens: 3000,
-    system: systemPrompt(product),
-    messages: [{ role: "user", content: JSON.stringify(context, null, 2) }],
-  });
-  const text = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-  const s = text.indexOf("{"), e = text.lastIndexOf("}");
-  if (s < 0 || e < s) throw new Error("No JSON in Claude reply");
-  const raw = JSON.parse(text.slice(s, e + 1)) as { ideas?: unknown[]; unexpressible?: { name?: unknown; why?: unknown }[] };
+  const text = await askClaude({ system: systemPrompt(product), user: JSON.stringify(context, null, 2), effort: "medium" });
+  const raw = extractJson(text) as { ideas?: unknown[]; unexpressible?: { name?: unknown; why?: unknown }[] };
   return validateBrainstorm(raw, product, existing);
 }
 

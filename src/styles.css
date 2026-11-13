@@ -118,6 +118,16 @@ label.inline { display: inline-flex; gap: 4px; align-items: center; margin-right
 label.inline input { width: auto; }
 .compare-view { border-top: 2px solid var(--accent); margin-top: 12px; }
 .foot { margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-align: center; }
+textarea { font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; resize: vertical; }
+table.change { font-size: 12.5px; }
+table.change td { padding: 6px; }
+.revision { margin: 8px 0 0; font-size: 14px; }
+.decision { border: 2px solid var(--accent); border-radius: 8px; padding: 12px 14px; margin-top: 14px; display: grid; gap: 10px; }
+fieldset.plain { border: 0; padding: 0; display: grid; gap: 6px; }
+fieldset.plain legend { float: none; text-transform: none; letter-spacing: 0; font-family: var(--body); font-weight: 400; margin-bottom: 4px; }
+.overrule { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; }
+.levers-pick { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0; }
+.trail { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
 .brainstorm { margin-bottom: 8px; }
 .personas { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
 .btn:disabled { opacity: 0.6; cursor: progress; }

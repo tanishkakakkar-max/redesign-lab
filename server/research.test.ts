@@ -1,4 +1,10 @@
 import { validate } from "./claudeCritic";
+import { EXAMPLE_TEE } from "../src/data/example";
+import { DEFAULT_SETTINGS, SEGMENTS } from "../src/data/segments";
+import { buildRequest, startLoop } from "../src/lib/critiqueLoop";
+import { LEVERS } from "../src/lib/levers";
+
+const main = SEGMENTS.find((s) => s.id === "main")!;
 import { validateProposal } from "./research/propose";
 import { buildBm25, chunkPages } from "../src/lib/retrieval";
 
@@ -21,30 +27,32 @@ describe("Claude output validation", () => {
     expect(validateProposal({ value: null }, hits, t)).toBeNull();
   });
 
-  it("the critic keeps only citations that point at a retrieved passage", () => {
+  it("the critic validator keeps only known roles, levers, rows, in-range values and real citations", () => {
+    const req = buildRequest(startLoop({ product: EXAMPLE_TEE, segment: main, settings: DEFAULT_SETTINGS, pool: LEVERS }));
+    const lever = req.design.levers[0].id;
     const out = validate({
-      verdict: "revise", summary: "s",
-      objections: [
-        { persona: "a", leverId: "x", dimension: "price", delta: 1, reason: "r", citation: { paper: "Price thresholds", page: 3 } },
-        { persona: "b", leverId: "x", dimension: "price", delta: 1, reason: "r", citation: { paper: "Invented", page: 1 } },
+      summary: "s",
+      panel: [
+        { role: "price", verdict: "reject", objection: "too dear", row: "price", citation: { paper: "Price thresholds", page: 3 },
+          behaviour: { key: "customerLoss", value: 0.1, confidence: "low", reason: "r" } },
+        { role: "price", verdict: "accept", objection: "duplicate role is dropped" },
+        { role: "loyalist", verdict: "accept-tradeoff", objection: "", leverId: lever, tradeoff: "t", adjustment: { dimension: "feel", target: "sacrifice", delta: 9 },
+          citation: { paper: "Invented", page: 1 } },
+        { role: "eco-intender", verdict: "maybe", objection: "invalid verdict is dropped" },
+        { role: "intern", verdict: "reject", objection: "unknown role is dropped" },
+        { role: "convenience", verdict: "reject", objection: "x", leverId: "not-in-design", behaviour: { key: "careCompliance", value: 7, confidence: "high", reason: "" } },
       ],
-    }, new Set(["x"]), hits);
-    expect(out.objections[0].citation).toEqual({ paper: "Price thresholds", page: 3 });
-    expect(out.objections[1].citation).toBeUndefined();
-  });
-
-  it("the critic accepts vetoes only from business personas and variants only within range", () => {
-    const personas = [{ id: "b", name: "Head of sourcing", kind: "business" as const, priorities: [], quote: "" }, { id: "c", name: "Parent", kind: "customer" as const, segmentId: "main", priorities: [], quote: "" }];
-    const variants = [{ baseLeverId: "durability", param: "extra wears", unit: "%", min: 10, max: 80 }];
-    const out = validate({
-      verdict: "revise", summary: "",
-      objections: [],
-      vetoes: [{ persona: "Head of sourcing", leverId: "x", reason: "cost" }, { persona: "Parent", leverId: "x", reason: "nope" }],
-      variants: [{ persona: "Parent", baseLeverId: "durability", amount: 20, reason: "" }, { persona: "Parent", baseLeverId: "durability", amount: 200, reason: "" }],
-    }, new Set(["x"]), [], { personas, variants });
-    expect(out.vetoes).toHaveLength(1);
-    expect(out.vetoes![0].persona).toBe("Head of sourcing");
-    expect(out.variants).toHaveLength(1);
-    expect(out.verdict).toBe("revise");
+      revision: { kind: "variant", baseLeverId: "durability", amount: 20, reason: "smaller" },
+      nextTest: "survey",
+    }, req, hits);
+    expect(out.panel.map((p) => p.role)).toEqual(["price", "loyalist", "convenience"]);
+    expect(out.panel[0].citation).toEqual({ paper: "Price thresholds", page: 3 });
+    expect(out.panel[0].behaviour?.key).toBe("customerLoss");
+    expect(out.panel[1].adjustment?.delta).toBe(2);
+    expect(out.panel[1].citation).toBeUndefined();
+    expect(out.panel[2].leverId).toBeUndefined();
+    expect(out.panel[2].behaviour).toBeUndefined();
+    expect(out.revision).toMatchObject({ kind: "variant", baseLeverId: "durability", amount: 20 });
+    expect(out.nextTest).toBe("survey");
   });
 });

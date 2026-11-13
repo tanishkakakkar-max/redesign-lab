@@ -2,7 +2,7 @@
 // retrieved passages. Output is untrusted: the citation must point at one of the passages shown,
 // the quote must appear in that passage, and the value must be in range.
 
-import Anthropic from "@anthropic-ai/sdk";
+import { askClaude, extractJson } from "../claude";
 import type { Hit } from "../../src/lib/retrieval";
 import type { CitedValue } from "./store";
 
@@ -47,16 +47,7 @@ export function validateProposal(raw: unknown, hits: Hit[], t: Target): Proposal
 }
 
 export async function proposeWithClaude(t: Target, hits: Hit[]): Promise<Proposal | null> {
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const passages = hits.map((h, i) => `[${i + 1}] ${h.chunk.title}, p. ${h.chunk.page}\n${h.chunk.text}`).join("\n\n");
-  const msg = await client.messages.create({
-    model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
-    max_tokens: 600,
-    system: SYSTEM,
-    messages: [{ role: "user", content: `${describe(t)}\n\nPassages:\n\n${passages}` }],
-  });
-  const text = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-  const s = text.indexOf("{"), e = text.lastIndexOf("}");
-  if (s < 0 || e < s) return null;
-  return validateProposal(JSON.parse(text.slice(s, e + 1)), hits, t);
+  const text = await askClaude({ system: SYSTEM, user: `${describe(t)}\n\nPassages:\n\n${passages}`, effort: "low" });
+  return validateProposal(extractJson(text), hits, t);
 }

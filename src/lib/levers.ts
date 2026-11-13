@@ -107,16 +107,26 @@ export interface VariantSpec {
   unit: string;
   min: number;
   max: number;
+  /** The amount the standard lever uses. */
+  default: number;
   build: (amount: number) => Lever;
+}
+
+/** Amount of a lever id: "durability@20" -> 20, "durability" -> its default. Null if not parameterised. */
+export function leverAmount(id: string): number | null {
+  const [base, amt] = id.split("@");
+  const v = VARIANTS.find((x) => x.baseId === base);
+  if (!v) return null;
+  return amt === undefined ? v.default : Number(amt);
 }
 
 /** Levers the critic may re-propose at a different amount (roadmap step 4). */
 export const VARIANTS: VariantSpec[] = [
   ...FOOTWEAR_VARIANTS,
-  { baseId: "organic-cotton", param: "share of cotton switched to organic", unit: "%", min: 10, max: 100, build: organicCotton },
-  { baseId: "recycled-cotton-blend", param: "recycled cotton share", unit: "%", min: 5, max: 60, build: recycledCottonBlend },
-  { baseId: "halve-elastane", param: "cut in elastane share", unit: "%", min: 10, max: 100, build: reduceElastane },
-  { baseId: "durability", param: "extra wears", unit: "%", min: 10, max: 80, build: durability },
+  { baseId: "organic-cotton", param: "share of cotton switched to organic", unit: "%", min: 10, max: 100, default: 100, build: organicCotton },
+  { baseId: "recycled-cotton-blend", param: "recycled cotton share", unit: "%", min: 5, max: 60, default: 30, build: recycledCottonBlend },
+  { baseId: "halve-elastane", param: "cut in elastane share", unit: "%", min: 10, max: 100, default: 50, build: reduceElastane },
+  { baseId: "durability", param: "extra wears", unit: "%", min: 10, max: 80, default: 40, build: durability },
 ];
 
 /** Build a variant if the base exists and the amount is in range; otherwise null. */

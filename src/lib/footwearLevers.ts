@@ -128,7 +128,7 @@ export const FOOTWEAR_LEVERS: Lever[] = [
 export const FOOTWEAR_CONFLICTS: [string, string][] = [["fw-recycled-box", "fw-no-box"]];
 
 export const FOOTWEAR_VARIANTS = [
-  { baseId: "fw-recycled-rubber", param: "recycled share of the rubber outsole", unit: "%", min: 10, max: 100, build: recycledRubber },
-  { baseId: "fw-efficient-assembly", param: "cut in assembly electricity", unit: "%", min: 10, max: 50, build: efficientAssembly },
-  { baseId: "fw-resoleable", param: "extra wears", unit: "%", min: 20, max: 150, build: resoleable },
+  { baseId: "fw-recycled-rubber", param: "recycled share of the rubber outsole", unit: "%", min: 10, max: 100, default: 30, build: recycledRubber },
+  { baseId: "fw-efficient-assembly", param: "cut in assembly electricity", unit: "%", min: 10, max: 50, default: 25, build: efficientAssembly },
+  { baseId: "fw-resoleable", param: "extra wears", unit: "%", min: 20, max: 150, default: 50, build: resoleable },
 ];

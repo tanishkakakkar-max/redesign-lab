@@ -14,8 +14,8 @@ import express, { type NextFunction, type Request, type Response } from "express
 import { timingSafeEqual } from "node:crypto";
 import { claudeCritic } from "./claudeCritic";
 import { personasFor } from "../src/data/personas";
+import { categoryOf } from "../src/lib/categories";
 import { offlineCritic, type CritiqueRequest } from "../src/lib/critiqueLoop";
-import { VARIANTS } from "../src/lib/levers";
 import { DIMENSION_QUERIES, THRESHOLD_QUERIES } from "../src/lib/retrieval";
 import type { PerceptionDim, Product } from "../src/lib/types";
 import { proposeWithClaude, type Target } from "./research/propose";
@@ -151,13 +151,17 @@ export function createApp() {
 
   app.post("/api/critique", requireAccess, async (req, res) => {
     const body = req.body as CritiqueRequest;
-    if (!body || !Array.isArray(body.bundle) || !body.segment) {
-      res.status(400).json({ error: "Expected a critique request with bundle and segment." });
+    if (!body || !isProductShape(body.product) || !body.segment || !body.design || !Array.isArray(body.design.levers) || !Array.isArray(body.changeTable)) {
+      res.status(400).json({ error: "Expected a critique request with product, segment, design and change table." });
       return;
     }
-    body.personas = Array.isArray(body.personas) && body.personas.length ? body.personas : personasFor(body.segment.id);
-    body.variants = Array.isArray(body.variants) ? body.variants : VARIANTS.map((v) => ({ baseLeverId: v.baseId, param: v.param, unit: v.unit, min: v.min, max: v.max }));
-    body.vetoed = Array.isArray(body.vetoed) ? body.vetoed : [];
+    // The panel is always the five roles for this category and segment; never trust personas from the browser.
+    body.personas = personasFor(categoryOf(body.product).id, body.segment.id);
+    body.history = Array.isArray(body.history) ? body.history.slice(-10) : [];
+    body.counterarguments = Array.isArray(body.counterarguments) ? body.counterarguments.slice(-10).map((c) => String(c).slice(0, 1000)) : [];
+    body.availableLevers = Array.isArray(body.availableLevers) ? body.availableLevers : [];
+    body.variants = Array.isArray(body.variants) ? body.variants : [];
+    body.behaviour = Array.isArray(body.behaviour) ? body.behaviour : [];
     try {
       const out = hasKey ? await claudeCritic(body) : await offlineCritic(body);
       res.json({ ...out, critic: hasKey ? "claude" : "offline" });

@@ -1,12 +1,10 @@
 import { EXAMPLE_TEE } from "../data/example";
 import { EXAMPLE_SNEAKER } from "../data/exampleShoe";
-import { personasFor } from "../data/personas";
 import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments";
 import { categoryOf, CATEGORY_DEFS, leversFor } from "./categories";
-import { offlineCritic, runCritiqueLoop } from "./critiqueLoop";
+import { finalOutput, offlineCritic, runAuto, startLoop } from "./critiqueLoop";
 import { calculateLca, stagesOf } from "./lca";
 import { buildVariant, LEVERS } from "./levers";
-import { equationText } from "./perceivedValue";
 import { evaluateLevers, recommend } from "./recommend";
 import { buildReport } from "./report";
 import { usedSources } from "./sources";
@@ -91,11 +89,10 @@ describe("footwear", () => {
     const rec = recommend(EXAMPLE_SNEAKER, main.weights, DEFAULT_SETTINGS);
     expect(rec).not.toBeNull();
     expect(rec!.impactCut).toBeGreaterThan(0);
-    const loop = await runCritiqueLoop({
-      product: EXAMPLE_SNEAKER, segment: main, settings: DEFAULT_SETTINGS, critic: offlineCritic, personas: personasFor("main"),
-      equationOf: (x) => equationText(x.score),
-    });
-    expect(loop.final).not.toBeNull();
+    const loop = await runAuto(startLoop({ product: EXAMPLE_SNEAKER, segment: main, settings: DEFAULT_SETTINGS, pool: leversFor(EXAMPLE_SNEAKER) }), offlineCritic);
+    expect(loop.personas.map((p) => p.role)).toEqual(["price", "convenience", "loyalist", "eco-intender", "business"]);
+    expect(loop.personas[0].profile).toMatch(/trainers/);
+    expect(finalOutput(loop).decisionTrail.length).toBe(loop.rounds.length);
     const rep = buildReport({ product: EXAMPLE_SNEAKER, segment: main, settings: DEFAULT_SETTINGS, base: r, evals: evaluateLevers(EXAMPLE_SNEAKER, main.weights, DEFAULT_SETTINGS), rec });
     expect(rep.category).toBe("Footwear");
     expect(rep.inputs[0]).toMatch(/pair of shoes/);

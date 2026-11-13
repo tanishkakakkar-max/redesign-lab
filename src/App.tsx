@@ -139,7 +139,7 @@ export default function App() {
             <RecommendationPanel product={product} base={computed.base} rec={computed.rec} segment={segment} settings={settings} />
           )}
 
-          {computed.base && <CritiquePanel product={product} segment={segment} settings={settings} base={computed.base} levers={levers}
+          {computed.base && <CritiquePanel product={product} segment={segment} settings={settings} base={computed.base} levers={levers} citations={citations}
             onResult={(log) => setCritique({ key: inputsKey, log })} />}
 
           <EvidencePanel levers={levers} settings={settings} citations={citations} status={research} onSaved={setCitations} />

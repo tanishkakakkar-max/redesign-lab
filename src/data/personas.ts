@@ -1,46 +1,72 @@
-import type { PerceptionDim } from "../lib/types";
+import type { PerceptionDim, ProductCategory } from "../lib/types";
 
-// Critique panel personas. Edit freely: the critique loop sends the personas for the selected
-// segment (plus every business persona) to the critic.
-//   kind "customer": raises objections that adjust perceived-sacrifice scores.
-//   kind "business": can also VETO a lever for cost, capacity or supply-chain reasons.
+// Critique panel: the five roles from .claude/skills/redesign-critique-loop/SKILL.md, adapted to the
+// product category and customer segment. Every panel always has all five roles.
 // These are illustrative archetypes, not research-derived segments.
 
+export type RoleId = "price" | "convenience" | "loyalist" | "eco-intender" | "business";
+
 export interface Persona {
-  id: string;
+  /** Stable role id: the loop's honesty rules track verdicts per role across rounds. */
+  role: RoleId;
+  /** Role name from the skill. */
   name: string;
   kind: "customer" | "business";
-  /** Segment id this persona belongs to (customers only). */
-  segmentId?: string;
+  /** Who this is for this product and segment. */
+  profile: string;
   /** What they care about most, highest first. */
   priorities: PerceptionDim[];
   /** How they talk, so the critic stays in character. */
   quote: string;
 }
 
-export const PERSONAS: Persona[] = [
-  // Eco-motivated
-  { id: "eco-researcher", name: "Label reader", kind: "customer", segmentId: "eco", priorities: ["eco", "longevity", "quality"],
-    quote: "If you say it's better, show me the number. Vague green claims make me trust you less." },
-  { id: "eco-minimalist", name: "Capsule wardrobe minimalist", kind: "customer", segmentId: "eco", priorities: ["longevity", "quality", "feel"],
-    quote: "I buy fewer things. Each one has to last years and still look good." },
-  // Mainstream
-  { id: "main-basics", name: "Basics loyalist", kind: "customer", segmentId: "main", priorities: ["quality", "feel", "price"],
-    quote: "I rebuy the same one every year. If it feels different, I notice." },
-  { id: "main-parent", name: "Busy parent", kind: "customer", segmentId: "main", priorities: ["convenience", "price", "longevity"],
-    quote: "Everything goes in one wash, hot, and into the dryer. I don't read care labels." },
-  { id: "main-style", name: "Trend follower", kind: "customer", segmentId: "main", priorities: ["look", "price", "feel"],
-    quote: "Colour and fit first. I'll pay a bit more if it looks right." },
-  // Price-sensitive
-  { id: "cheap-student", name: "Student on a budget", kind: "customer", segmentId: "cheap", priorities: ["price", "convenience", "look"],
-    quote: "Lasting longer doesn't help me if I can't afford it at the shelf." },
-  { id: "cheap-bulk", name: "Multipack buyer", kind: "customer", segmentId: "cheap", priorities: ["price", "quality", "convenience"],
-    quote: "I compare price per item. A few cents matters across a five-pack." },
-  // Business
-  { id: "biz-sourcing", name: "Head of sourcing", kind: "business", priorities: ["price"],
-    quote: "Can our mills actually supply this at volume, at this margin, by next season?" },
-];
+const ROLES: Record<RoleId, Omit<Persona, "profile" | "quote"> & { brief: string }> = {
+  price: { role: "price", name: "Price-sensitive regular", kind: "customer", priorities: ["price", "quality"],
+    brief: "Reacts to any cost increase, compares to alternatives, asks \"why am I paying more?\"" },
+  convenience: { role: "convenience", name: "Convenience-first user", kind: "customer", priorities: ["convenience", "price"],
+    brief: "Counts extra steps, effort, care changes, waiting." },
+  loyalist: { role: "loyalist", name: "Habit-driven loyalist", kind: "customer", priorities: ["feel", "look", "quality"],
+    brief: "Notices and resents changes to the familiar sensory experience. Channels the paper-straw backlash." },
+  "eco-intender": { role: "eco-intender", name: "Lapsed eco-intender", kind: "customer", priorities: ["eco", "longevity", "convenience"],
+    brief: "Supports the redesign in principle but behaves inconsistently. Predicts actual behaviour, not stated attitudes." },
+  business: { role: "business", name: "Business-side critic", kind: "business", priorities: ["price"],
+    brief: "Unit cost, supply-chain risk, operations, staff training, and \"would customers feel tricked if they found out?\"" },
+};
 
-export function personasFor(segmentId: string): Persona[] {
-  return PERSONAS.filter((p) => p.kind === "business" || p.segmentId === segmentId);
+/** Per category: who each role is and how they talk. */
+const CONTEXT: Record<ProductCategory, Record<RoleId, { profile: string; quote: string }>> = {
+  apparel: {
+    price: { profile: "Buys basics on sale, compares to fast-fashion alternatives.", quote: "It's a tee. If it costs more, I'll get the cheaper one." },
+    convenience: { profile: "One hot wash for everything, into the dryer.", quote: "I'm not hand-sorting laundry or line drying." },
+    loyalist: { profile: "Rebuys the same tee every year and knows how it feels and hangs.", quote: "If it feels different, I notice, and I don't rebuy." },
+    "eco-intender": { profile: "Says sustainability matters; still washes warm and replaces clothes on trend.", quote: "I'd tick the eco box, then do what I always do." },
+    business: { profile: "Head of sourcing and merchandising.", quote: "Can our mills supply this at volume and margin by next season?" },
+  },
+  footwear: {
+    price: { profile: "Buys trainers on promotion, compares across brands.", quote: "Why is this pair more than last year's?" },
+    convenience: { profile: "Wants shoes that need no break-in, no special care, easy returns.", quote: "If it needs breaking in or babying, it goes back." },
+    loyalist: { profile: "Has worn the same model for years and knows its cushioning and fit.", quote: "Change the foam and I'll feel it on the first run." },
+    "eco-intender": { profile: "Likes recycled materials; still retires shoes when they look worn, not when they wear out.", quote: "I'd buy the greener pair, then replace it when it looks tired." },
+    business: { profile: "Head of product and factory relations.", quote: "Will the factory hit quality and cost on this, and will returns go up?" },
+  },
+};
+
+/** How the segment shifts each role. */
+const SEGMENT_TWIST: Record<string, string> = {
+  eco: "Segment: eco-motivated. Cares about credible claims and longevity; distrusts vague green marketing.",
+  main: "Segment: mainstream. Balanced on price, quality and look; eco is a tie-breaker.",
+  cheap: "Segment: price-sensitive. Every percent of price matters more than anything else.",
+};
+
+/** The five-role panel for a product category and customer segment. */
+export function personasFor(category: ProductCategory, segmentId: string): Persona[] {
+  const ctx = CONTEXT[category];
+  const twist = SEGMENT_TWIST[segmentId] ?? "";
+  return (Object.keys(ROLES) as RoleId[]).map((r) => ({
+    role: r, name: ROLES[r].name, kind: ROLES[r].kind, priorities: ROLES[r].priorities,
+    profile: `${ROLES[r].brief} ${ctx[r].profile}${r === "business" ? "" : ` ${twist}`}`.trim(),
+    quote: ctx[r].quote,
+  }));
 }
+
+export const ROLE_IDS = Object.keys(ROLES) as RoleId[];

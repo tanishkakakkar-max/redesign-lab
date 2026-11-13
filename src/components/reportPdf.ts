@@ -69,16 +69,37 @@ export async function renderReportPdf(r: DesignReport) {
     text(`${l.name}: impact ${(-l.impactCut).toFixed(1)}%, price ${l.pricePct >= 0 ? "+" : ""}${l.pricePct}%, PV ${l.perceivedValue.toFixed(2)}${notice ? `. Noticeability: ${notice}` : ""}`, 9);
   }
 
-  const crit = r.critique as { rounds?: { round: number; holds: boolean; bundleIds: string[]; perceivedValue: number; critique: { summary: string; objections: { persona: string; leverId: string; reason: string }[]; vetoes?: { persona: string; leverId: string; reason: string }[]; variants?: { persona: string; baseLeverId: string; amount: number; reason: string }[] } }[]; stoppedBecause?: string; critic?: string } | null;
-  if (crit?.rounds?.length) {
-    h2(`Critique loop (${crit.critic ?? "critic"}, stopped: ${crit.stoppedBecause})`);
-    for (const rd of crit.rounds) {
-      text(`Round ${rd.round} - ${rd.holds ? "holds" : "revise"} - PV ${rd.perceivedValue.toFixed(2)} - ${rd.bundleIds.join(", ")}`, 9.5, "bold");
-      if (rd.critique.summary) text(rd.critique.summary, 9);
-      for (const v of rd.critique.vetoes ?? []) text(`VETO ${v.persona} on ${v.leverId}: ${v.reason}`, 8.5, "normal", 10);
-      for (const v of rd.critique.variants ?? []) text(`VARIANT ${v.persona}: ${v.baseLeverId} at ${v.amount}: ${v.reason}`, 8.5, "normal", 10);
-      for (const o of rd.critique.objections) text(`${o.persona} on ${o.leverId}: ${o.reason}`, 8.5, "normal", 10);
+  const crit = r.critique as {
+    critic?: string; stoppedBecause?: string; statusReason?: string;
+    final?: {
+      recommendation: string; nextTest: string;
+      behaviour: { label: string; value: number; confidence: string; reason: string; feedsLca: boolean }[];
+      decisionTrail: { round: number; perceivedValue: number; objections: { persona: string; verdict: string; objection: string; enforced?: string; overruled?: string }[]; revision: string; revisionAccepted: boolean; counter?: string }[];
+      unresolved: { rejects: { persona: string; objection: string }[]; assumptions: string[]; overrules: string[]; jnd: string | null; notEvaluated?: string | null };
+    };
+  } | null;
+  if (crit?.final) {
+    const f = crit.final;
+    h2(`Critique loop (${crit.critic ?? "critic"}, ${crit.stoppedBecause})`);
+    text(f.recommendation, 10, "bold");
+    if (crit.statusReason) text(crit.statusReason, 9);
+    gap(4);
+    text("Decision trail", 10, "bold");
+    for (const t of f.decisionTrail) {
+      text(`Round ${t.round} - PV ${t.perceivedValue.toFixed(2)} - ${t.revision}${t.revisionAccepted ? " (applied)" : ""}`, 9.5, "bold");
+      for (const o of t.objections) text(`${o.persona}: ${o.verdict}${o.objection ? ` - ${o.objection}` : ""}${o.enforced ? ` [${o.enforced}]` : ""}${o.overruled ? ` [overruled: ${o.overruled}]` : ""}`, 8.5, "normal", 10);
+      if (t.counter) text(`User counterargument: ${t.counter}`, 8.5, "normal", 10);
     }
+    if (f.behaviour.length) {
+      gap(4); text("Behaviour parameters", 10, "bold");
+      for (const b of f.behaviour) text(`${b.label}: ${b.value} (${b.confidence})${b.feedsLca ? " - fed into the LCA" : ""}. ${b.reason}`, 8.5, "normal", 10);
+    }
+    gap(4); text("Unresolved issues and assumptions", 10, "bold");
+    for (const x of f.unresolved.rejects) text(`${x.persona} still rejects: ${x.objection}`, 8.5, "normal", 10);
+    if (f.unresolved.jnd) text(f.unresolved.jnd, 8.5, "normal", 10);
+    if (f.unresolved.notEvaluated) text(f.unresolved.notEvaluated, 8.5, "normal", 10);
+    for (const x of [...f.unresolved.overrules, ...f.unresolved.assumptions]) text(x, 8.5, "normal", 10);
+    gap(4); text(`Next step: ${f.nextTest}`, 9);
   }
 
   h2("Sources");

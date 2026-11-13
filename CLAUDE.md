@@ -18,7 +18,7 @@ screening-level and unverified. Never present results as ISO-verified.
 ```
 src/data/       factors.ts (sourced factors: source/year/url per factor; fibres, soles, adhesives, grid, freight)
                 ef.ts (16 EF categories, characterise(), normalisation + weights)
-                personas.ts (critique panel: customer personas per segment + business personas)
+                personas.ts (the five critique roles, adapted per category and segment)
                 segments.ts (PV weights), example.ts (tee fixture), exampleShoe.ts (sneaker fixture)
 src/lib/        PURE engine, no React, no fetch:
   types.ts        shared types. Product = ApparelProduct | FootwearProduct (no category = apparel)
@@ -30,8 +30,11 @@ src/lib/        PURE engine, no React, no fetch:
                   Each lever is a pure function Product -> Product (+ price %, noticeability 0–3), guarded by category.
   perceivedValue.ts scorePerceivedValue -> PB, PS, PV with a formula string per term; equationText
   recommend.ts    evaluateLevers (each alone) + recommend (greedy bundle under price JND)
-  critiqueLoop.ts runCritiqueLoop(critic injected): objections (sacrifice or benefit), business vetoes, lever
-                  variants; stops after 2 holding rounds; loopLog() JSON
+  critiqueLoop.ts the redesign-critique-loop skill as a state machine: startLoop / critiqueRound / decide /
+                  runAuto; five-role verdicts, one design-changing revision per round, honesty rules enforced in
+                  code (enforceHonesty, withStatus), finalOutput (the skill's 7 parts), loopLog() JSON
+  design.ts       Design (levers + price offset) -> evaluateDesign: LCA adjusted for behaviour params, PV, change table
+  changeTable.ts  the skill's JND change table + jndCheck; ASSUMED_JND thresholds where no research is cited
   sources.ts      usedSources(product), placeholderCategories, efQuality: provenance for the UI
   edits.ts        ProductEdit DSL (ops per category) + ideaToLever: AI ideas become levers only as validated edits
   report.ts       buildReport: full JSON report (inputs, LCA by stage, equation, critique, sources)
@@ -40,7 +43,8 @@ src/lib/        PURE engine, no React, no fetch:
   *.test.ts       hand-calculated fixtures (tee, sneaker) + behaviour tests
 src/components/ React UI (ProductForm, ImpactPanel, LeverTable, BrainstormPanel, RecommendationPanel, CritiquePanel,
                 EvidencePanel, DesignsPanel + reportPdf.ts)
-server/         Express API. app.ts = createApp() with all routes (/api/health, /api/critique, /api/brainstorm,
+server/         claude.ts = askClaude() (max_tokens/effort/stop-reason handling for every Claude call)
+                Express API. app.ts = createApp() with all routes (/api/health, /api/critique, /api/brainstorm,
                 /api/designs, /api/research/*), optional ACCESS_CODE gate; index.ts = local listener + dist/
   claudeCritic.ts (Anthropic SDK), brainstorm.ts, storage.ts (Supabase REST if SUPABASE_* set, else server/.data)
   research/       indexer.ts, store.ts (index + citations.json), propose.ts (cited value from Claude)
@@ -59,9 +63,12 @@ verdicts, no conceding to persuasion, no softening, behaviour parameters that fe
 - The app's automated loop (`src/lib/critiqueLoop.ts`, `server/claudeCritic.ts`) is a simplified
   version of it. When you change the critique loop, move it closer to the skill, not away from it,
   and keep the SYSTEM prompt in claudeCritic.ts in sync with the skill.
-- Known gap: the app's loop (built from the earlier roadmap step 4) still uses segment personas from
-  personas.ts, objections as score deltas, and a 2-holding-rounds stop. It does not yet have the five
-  roles, per-persona verdicts, the change table, interactive pauses or behaviour parameters.
+- The app's loop follows the skill: five roles, change table, verdicts, one design-changing revision per
+  round, interactive or automatic mode, behaviour parameters fed to the LCA (careCompliance blends the use
+  phase; wearsRealised = share of the redesign's EXTRA wears used), the 5-round limit and the 7-part final
+  output. Honesty rules are enforced in code, not just the prompt; src/lib/critique.test.ts covers them.
+- App-specific choices: a design that the panel accepts but that no longer cuts impact is "not worth it";
+  at the round limit the last revision is reported, not applied, so the final output is a judged design.
 
 ## Adding a product category
 Add its Product type to the `Product` union in types.ts, write a `CategoryDef` in src/lib/categories/, register it in
