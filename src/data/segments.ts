@@ -11,4 +11,4 @@ export const SEGMENTS: Segment[] = [
     weights: { price: 1.6, quality: 0.9, look: 0.9, convenience: 1.0, eco: 0.3, longevity: 0.6, feel: 0.4 } },
 ];
 
-export const DEFAULT_SETTINGS: PvSettings = { priceJnd: 10, claimThreshold: 15 };
+export const DEFAULT_SETTINGS: PvSettings = { priceJnd: 10, claimThreshold: 15, impactMetric: "ef-single" };

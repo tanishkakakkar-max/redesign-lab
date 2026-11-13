@@ -1,13 +1,22 @@
-import { CATEGORIES, isPlaceholder, STAGES } from "../data/factors";
-import { hotspots } from "../lib/lca";
-import { citation, isPlaceholderFor, placeholderCategories, usedSources } from "../lib/sources";
+import { EF_CATEGORIES, EF_GROUPS, EF_SOURCE } from "../data/ef";
+import { isPlaceholder, STAGES } from "../data/factors";
+import { hotspots, singleScore, weightedScores } from "../lib/lca";
+import { citation, efQuality, usedSources } from "../lib/sources";
 import type { LcaResult, Product } from "../lib/types";
-import { fmt, STAGE_COLORS } from "./format";
+import { sci, STAGE_COLORS } from "./format";
+
+const BASIS_LABEL = { direct: "from factors", converted: "converted (placeholder)", proxy: "proxy (placeholder)" };
 
 export function ImpactPanel({ product, result }: { product: Product; result: LcaResult }) {
   const hs = hotspots(result);
   const used = usedSources(product);
-  const ph = placeholderCategories(product);
+  const quality = efQuality(product);
+  const weighted = weightedScores(result.perWear);
+  const score = singleScore(result.perWear);
+  const sortedContrib = [...EF_CATEGORIES].sort((a, b) => weighted[b.key] - weighted[a.key]);
+  // Share of the single score from categories estimated by conversion or proxy rather than computed from factors.
+  const estimatedShare = EF_CATEGORIES.reduce((a, c) => a + (c.basis !== "direct" ? weighted[c.key] : 0), 0) / (score || 1);
+
   return (
     <>
       <section className="panel sec" aria-labelledby="h-lca">
@@ -17,54 +26,78 @@ export function ImpactPanel({ product, result }: { product: Product; result: Lca
           {product.inputMode === "known" && " Climate is calibrated to your number; other categories are modelled."}
         </p>
         <div className="kpis">
-          <div className="kpi"><b>{result.total.co2.toFixed(2)}</b><span>kg CO₂e per unit</span></div>
-          <div className="kpi"><b>{(result.perWear.co2 * 1000).toFixed(0)} g</b><span>CO₂e per wear</span></div>
-          <div className="kpi"><b>{fmt(result.total.water, 0)} L</b><span>water per unit</span></div>
+          <div className="kpi"><b>{result.total.cc.toFixed(2)}</b><span>kg CO₂e per unit</span></div>
+          <div className="kpi"><b>{(result.perWear.cc * 1000).toFixed(0)} g</b><span>CO₂e per wear</span></div>
+          <div className="kpi"><b>{Math.round(result.inventory.total.water)} L</b><span>blue water per unit</span></div>
+          <div className="kpi" title={`${EF_SOURCE.source}. Sum over 16 categories of impact × normalisation × weight.`}>
+            <b>{(score * 1e6).toFixed(1)} µPt</b><span>EF single score per wear</span>
+          </div>
         </div>
         <div className="legend">
           {STAGES.map((s) => <span key={s.key}><i style={{ background: STAGE_COLORS[s.key] }} />{s.name}</span>)}
         </div>
-        <div className="tablewrap">
-          <table>
-            <thead><tr><th>Category</th><th className="r">Per unit</th><th className="r">Per wear</th><th>Share by stage</th></tr></thead>
-            <tbody>
-              {CATEGORIES.map((c) => {
-                const t = result.total[c.key] || 1;
-                const srcs = used.filter((u) => u.categories.includes(c.key));
-                const tip = srcs.map((u) => `${u.label}: ${isPlaceholderFor(u.ref, c.key) ? "PLACEHOLDER" : `${u.ref.source}${u.ref.year ? `, ${u.ref.year}` : ""}`}`).join("\n");
-                return (
-                  <tr key={c.key}>
-                    <td title={tip}>
-                      {c.name}{" "}
-                      {ph[c.key].length > 0 && (
-                        <span className="chip warn" title={`Rests partly on placeholder data: ${ph[c.key].map((u) => u.label).join(", ")}`}>
-                          {ph[c.key].length} placeholder{ph[c.key].length > 1 ? "s" : ""}
-                        </span>
-                      )}
-                      <br /><span className="hint">{c.unit}</span>
-                    </td>
-                    <td className="num">{fmt(result.total[c.key], c.decimals)}</td>
-                    <td className="num">{fmt(result.perWear[c.key], Math.min(4, c.decimals + 2))}</td>
-                    <td>
-                      <div className="bar" role="img" aria-label={`${c.name} by stage`}>
-                        {STAGES.map((s) => {
-                          const w = (result.byStage[s.key][c.key] / t) * 100;
-                          return w > 0.05 ? <span key={s.key} title={`${s.name}: ${w.toFixed(0)}%`} style={{ width: `${w}%`, background: STAGE_COLORS[s.key] }} /> : null;
-                        })}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+
+        {EF_GROUPS.map((g, gi) => {
+          const cats = EF_CATEGORIES.filter((c) => c.group === g);
+          const groupShare = cats.reduce((a, c) => a + weighted[c.key], 0) / (score || 1);
+          return (
+            <details key={g} className="group" open={gi === 0}>
+              <summary>
+                <span className="gname">{g}</span>
+                <span className="hint">{cats.length} categor{cats.length > 1 ? "ies" : "y"} · {(groupShare * 100).toFixed(0)}% of single score</span>
+              </summary>
+              <div className="tablewrap">
+                <table>
+                  <thead><tr><th>Category</th><th className="r">Per unit</th><th className="r">Per wear</th><th className="r">Score share</th><th>Share by stage</th></tr></thead>
+                  <tbody>
+                    {cats.map((c) => {
+                      const t = result.total[c.key] || 1;
+                      const q = quality[c.key];
+                      const flagged = q.basis !== "direct" || q.placeholderInputs.length > 0;
+                      const tip = [
+                        `${c.name}: ${c.formula}`,
+                        `Basis: ${BASIS_LABEL[q.basis]}`,
+                        q.placeholderInputs.length ? `Placeholder inputs: ${q.placeholderInputs.map((u) => u.label).join(", ")}` : "",
+                        `Normalisation ${c.nf} · weight ${(c.weight * 100).toFixed(2)}% (${EF_SOURCE.source})`,
+                      ].filter(Boolean).join("\n");
+                      return (
+                        <tr key={c.key}>
+                          <td title={tip}>
+                            {c.name}{" "}
+                            {flagged && <span className={`chip ${q.basis === "direct" ? "part" : "warn"}`}>{q.basis === "direct" ? "partly placeholder" : q.basis}</span>}
+                            <br /><span className="hint">{c.unit}</span>
+                          </td>
+                          <td className="num">{sci(result.total[c.key])}</td>
+                          <td className="num">{sci(result.perWear[c.key])}</td>
+                          <td className="num">{((weighted[c.key] / (score || 1)) * 100).toFixed(1)}%</td>
+                          <td>
+                            <div className="bar" role="img" aria-label={`${c.name} by stage`}>
+                              {STAGES.map((s) => {
+                                const w = (result.byStage[s.key][c.key] / t) * 100;
+                                return w > 0.05 ? <span key={s.key} title={`${s.name}: ${w.toFixed(0)}%`} style={{ width: `${w}%`, background: STAGE_COLORS[s.key] }} /> : null;
+                              })}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          );
+        })}
+        <p className="hint mt8">
+          Single score uses {EF_SOURCE.source}. Largest contributors: {sortedContrib.slice(0, 3).map((c) => c.name.toLowerCase()).join(", ")}.{" "}
+          <b className="warn">{(estimatedShare * 100).toFixed(0)}% of the single score comes from categories estimated by placeholder conversion or proxy</b>;
+          the other {(100 - estimatedShare * 100).toFixed(0)}% is computed from the factors, which still include some placeholders (see Data sources).
+        </p>
       </section>
 
       <section className="panel sec" aria-labelledby="h-src">
         <h2 id="h-src">Data sources</h2>
         <p className="lede">
-          Every factor behind this result. Hover a category row above to see which sources feed it. Factors marked
+          Every factor behind this result. Hover a category row above to see its formula and inputs. Factors marked
           placeholder have no citable figure yet.
         </p>
         <ul className="sources">
@@ -92,14 +125,17 @@ export function ImpactPanel({ product, result }: { product: Product; result: Lca
 
       <section className="panel sec" aria-labelledby="h-hot">
         <h2 id="h-hot">Hotspots</h2>
-        <p className="lede">The largest stage in each category. This is where a redesign moves the needle.</p>
+        <p className="lede">The largest stage in the categories that weigh most in the single score. This is where a redesign moves the needle.</p>
         <ul className="hot">
-          {hs.map((h) => (
-            <li key={h.category}>
-              <span className="pct">{(h.share * 100).toFixed(0)}%</span>
-              <span><b>{CATEGORIES.find((c) => c.key === h.category)!.name}:</b> {STAGES.find((s) => s.key === h.stage)!.name}</span>
-            </li>
-          ))}
+          {sortedContrib.slice(0, 6).map((c) => {
+            const h = hs.find((x) => x.category === c.key)!;
+            return (
+              <li key={c.key}>
+                <span className="pct">{(h.share * 100).toFixed(0)}%</span>
+                <span><b>{c.name}:</b> {STAGES.find((s) => s.key === h.stage)!.name}</span>
+              </li>
+            );
+          })}
         </ul>
       </section>
     </>

@@ -1,8 +1,9 @@
 import { EXAMPLE_TEE } from "../data/example";
+import { CHAR, characterise, EF_CATEGORIES } from "../data/ef";
 import { DYE, GRID, MATERIALS, PLACEHOLDER, TRANSPORT } from "../data/factors";
 import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments";
 import { applyObjections, offlineCritic, runCritiqueLoop } from "./critiqueLoop";
-import { averageCut, calculateLca, cutsPerWear, hotspots } from "./lca";
+import { averageCut, calculateLca, cutsPerWear, hotspots, impactCut, singleScore, singleScoreCut, weightedScores } from "./lca";
 import { LEVERS } from "./levers";
 import { equationText, scorePerceivedValue } from "./perceivedValue";
 import { evaluateLevers, recommend } from "./recommend";
@@ -26,17 +27,17 @@ describe("calculateLca", () => {
     // eol    = 0.117×(0.95+0.0025) + 0.036×(0.095+0.115)     = 0.1190
     // total                                                  = 3.4628
     const r = calculateLca(EXAMPLE_TEE);
-    expect(r.byStage.mat.co2).toBeCloseTo(1.243, 3);
-    expect(r.byStage.dye.co2).toBeCloseTo(0.635, 2);
-    expect(r.byStage.make.co2).toBeCloseTo(0.8465, 3);
-    expect(r.byStage.trans.co2).toBeCloseTo(0.05085, 4);
-    expect(r.byStage.use.co2).toBeCloseTo(0.5181, 3);
-    expect(r.total.co2).toBeCloseTo(3.463, 2);
-    expect(r.perWear.co2).toBeCloseTo(r.total.co2 / 50, 6);
+    expect(r.byStage.mat.cc).toBeCloseTo(1.243, 3);
+    expect(r.byStage.dye.cc).toBeCloseTo(0.635, 2);
+    expect(r.byStage.make.cc).toBeCloseTo(0.8465, 3);
+    expect(r.byStage.trans.cc).toBeCloseTo(0.05085, 4);
+    expect(r.byStage.use.cc).toBeCloseTo(0.5181, 3);
+    expect(r.total.cc).toBeCloseTo(3.463, 2);
+    expect(r.perWear.cc).toBeCloseTo(r.total.cc / 50, 6);
   });
 
   it("puts conventional cotton farming as the water hotspot", () => {
-    const h = hotspots(calculateLca(EXAMPLE_TEE)).find((x) => x.category === "water")!;
+    const h = hotspots(calculateLca(EXAMPLE_TEE)).find((x) => x.category === "wu")!;
     expect(h.stage).toBe("mat");
     expect(h.share).toBeGreaterThan(0.7);
   });
@@ -44,18 +45,61 @@ describe("calculateLca", () => {
   it("calibrates climate to a known LCA number without touching other categories", () => {
     const calc = calculateLca(EXAMPLE_TEE);
     const known = calculateLca({ ...EXAMPLE_TEE, inputMode: "known", knownCo2e: 7.5 });
-    expect(known.total.co2).toBeCloseTo(7.5, 6);
-    expect(known.total.water).toBeCloseTo(calc.total.water, 6);
+    expect(known.total.cc).toBeCloseTo(7.5, 6);
+    expect(known.inventory.total.water).toBeCloseTo(calc.inventory.total.water, 6);
   });
 
   it("normalises material percentages that do not sum to 100", () => {
     const a = calculateLca(EXAMPLE_TEE);
     const b = calculateLca({ ...EXAMPLE_TEE, materials: [{ material: "cotton", percent: 190 }, { material: "elast", percent: 10 }] });
-    expect(b.total.co2).toBeCloseTo(a.total.co2, 6);
+    expect(b.total.cc).toBeCloseTo(a.total.cc, 6);
   });
 
   it("throws on an unknown country rather than silently using zero", () => {
     expect(() => calculateLca({ ...EXAMPLE_TEE, factoryCountry: "Atlantis" })).toThrow(/Atlantis/);
+  });
+});
+
+describe("EF 3.1 categories and single score", () => {
+  it("has 16 categories whose weights sum to 100%", () => {
+    expect(EF_CATEGORIES).toHaveLength(16);
+    expect(new Set(EF_CATEGORIES.map((c) => c.key)).size).toBe(16);
+    expect(EF_CATEGORIES.reduce((a, c) => a + c.weight, 0)).toBeCloseTo(1, 6);
+  });
+
+  it("characterises inventory into EF units", () => {
+    const i = characterise({ co2: 2, water: 1000, land: 1, eutro: 10, tox: 1, fossil: 30 });
+    expect(i.cc).toBe(2);
+    expect(i.ruf).toBe(30);
+    expect(i.wu).toBeCloseTo(1 * CHAR.awareM3PerM3, 9);
+    expect(i.lu).toBeCloseTo(CHAR.landPtPerM2a, 9);
+    expect(i.euf).toBeCloseTo(0.01 * 0.3 * 0.326, 9);
+    expect(i.eum).toBeCloseTo(0.01 * 0.7 / 0.42, 9);
+  });
+
+  it("single score is the sum of impact × normalisation × weight", () => {
+    const r = calculateLca(EXAMPLE_TEE);
+    const manual = EF_CATEGORIES.reduce((a, c) => a + r.perWear[c.key] * c.nf * c.weight, 0);
+    expect(singleScore(r.perWear)).toBeCloseTo(manual, 15);
+    // Climate alone: 0.06926 kg × 0.0001235 × 0.2106
+    expect(weightedScores(r.perWear).cc).toBeCloseTo((3.4628 / 50) * 0.0001235 * 0.2106, 9);
+  });
+
+  it("keeps the legacy 6-indicator average as an option", () => {
+    const before = calculateLca(EXAMPLE_TEE);
+    const after = calculateLca(LEVERS.find((l) => l.id === "organic-cotton")!.apply(EXAMPLE_TEE));
+    expect(impactCut(after, before, "average")).toBeCloseTo(averageCut(after, before), 9);
+    expect(impactCut(after, before, "ef-single")).toBeCloseTo(singleScoreCut(after, before), 9);
+    expect(impactCut(after, before)).toBeCloseTo(singleScoreCut(after, before), 9);
+    // Organic cotton barely changes most categories, so the two metrics differ.
+    expect(impactCut(after, before, "average")).not.toBeCloseTo(impactCut(after, before, "ef-single"), 1);
+  });
+
+  it("the impact metric setting changes what recommend optimises", () => {
+    const ef = evaluateLevers(EXAMPLE_TEE, main.weights, { ...DEFAULT_SETTINGS, impactMetric: "ef-single" });
+    const av = evaluateLevers(EXAMPLE_TEE, main.weights, { ...DEFAULT_SETTINGS, impactMetric: "average" });
+    const id = "organic-cotton";
+    expect(ef.find((e) => e.lever.id === id)!.impactCut).not.toBeCloseTo(av.find((e) => e.lever.id === id)!.impactCut, 1);
   });
 });
 
@@ -90,7 +134,7 @@ describe("levers", () => {
     const l = LEVERS.find((x) => x.id === "organic-cotton")!;
     const before = calculateLca(EXAMPLE_TEE);
     const after = calculateLca(l.apply(EXAMPLE_TEE));
-    expect(after.perWear.water).toBeLessThan(before.perWear.water * 0.6);
+    expect(after.perWear.wu).toBeLessThan(before.perWear.wu * 0.6);
   });
 
   it("durability improves every category per wear", () => {

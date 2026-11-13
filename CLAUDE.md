@@ -15,10 +15,12 @@ screening-level and unverified. Never present results as ISO-verified.
 
 ## Architecture
 ```
-src/data/       factors.ts (sourced factors: source/year/url per factor), segments.ts (PV weights), example.ts (fixture)
+src/data/       factors.ts (sourced factors: source/year/url per factor), ef.ts (16 EF categories, characterise(),
+                normalisation + weights), segments.ts (PV weights), example.ts (fixture)
 src/lib/        PURE engine, no React, no fetch:
   types.ts        shared types
-  lca.ts          calculateLca(product) -> byStage/total/perWear; hotspots; cutsPerWear; averageCut
+  lca.ts          calculateLca(product) -> inventory (6 source-unit indicators) + 16 EF categories; singleScore,
+                  impactCut(after, before, metric) — EF single score (default) or legacy 6-indicator average
   levers.ts       LEVERS: each lever is a pure function Product -> Product (+ price %, noticeability 0–3)
   perceivedValue.ts scorePerceivedValue -> PB, PS, PV with a formula string per term; equationText
   recommend.ts    evaluateLevers (each alone) + recommend (greedy bundle under price JND)
@@ -43,4 +45,5 @@ server/         Express API. index.ts (/api/health, /api/critique), claudeCritic
 1. Some factors in `src/data/factors.ts` are still `source: "placeholder"` (dye, packaging, laundry, most fibres'
    non-climate categories). Material factors are cradle-to-fibre-gate; spinning/knitting are modelled as electricity.
 2. Lever noticeability scores and segment weights are guesses; JND research is not wired in yet.
-3. Eco "impact cut" is an equal-weighted average of 6 categories, a stand-in for the EF 3.1 single score.
+3. 14 of 16 EF categories are converted or proxied from 6 inventory indicators with placeholder constants
+   (`CHAR` in ef.ts). Normalisation/weights are EF 3.0 values (EF 3.1 weights are the same).

@@ -11,7 +11,7 @@
 // the modelled processing burden at India's grid (4.14 kWh/kg × 0.705 = 2.92 kg CO₂e, 29.2 MJ,
 // 8.3 L) was subtracted, with a floor of 30% of the old value. They remain placeholders.
 
-import type { CategoryKey, DyeKey, Impacts, MaterialKey, PackKey, StageKey, TransportMode } from "../lib/types";
+import type { DyeKey, Inventory, InventoryKey, MaterialKey, PackKey, StageKey, TransportMode } from "../lib/types";
 
 export const PLACEHOLDER = "placeholder";
 
@@ -22,14 +22,15 @@ export interface SourceRef {
   url?: string;
   note?: string;
   /** Categories of an otherwise sourced factor that are still placeholders. */
-  placeholderFor?: CategoryKey[];
+  placeholderFor?: InventoryKey[];
 }
 
 export const isPlaceholder = (s: SourceRef) => s.source === PLACEHOLDER;
 
 const placeholder = (note?: string): SourceRef => ({ source: PLACEHOLDER, year: null, note });
 
-export const CATEGORIES: { key: CategoryKey; name: string; unit: string; decimals: number }[] = [
+/** Inventory indicators, in source units. EF 3.1 categories are in ef.ts. */
+export const INDICATORS: { key: InventoryKey; name: string; unit: string; decimals: number }[] = [
   { key: "co2", name: "Climate change", unit: "kg CO₂e", decimals: 2 },
   { key: "water", name: "Water use", unit: "L", decimals: 0 },
   { key: "land", name: "Land use", unit: "m²·yr", decimals: 2 },
@@ -58,9 +59,9 @@ export const STAGES: { key: StageKey; name: string }[] = [
 const TE_2014 = "Textile Exchange (2014), Life Cycle Assessment of Organic Cotton Fiber (PE International), as reported by Soil Association 'Cool Cotton' and GOTS";
 const TE_2014_URL = "https://global-standards.org/news/new-lca-from-te-organic-cotton-proven-to-cause-less-environmental-damage-than-conventional-cotton";
 
-const ALL_BUT = (...k: CategoryKey[]) => (["co2", "water", "land", "eutro", "tox", "fossil"] as CategoryKey[]).filter((c) => !k.includes(c));
+const ALL_BUT = (...k: InventoryKey[]) => (["co2", "water", "land", "eutro", "tox", "fossil"] as InventoryKey[]).filter((c) => !k.includes(c));
 
-export interface MaterialFactor extends Impacts, SourceRef { name: string; natural: boolean }
+export interface MaterialFactor extends Inventory, SourceRef { name: string; natural: boolean }
 
 /** Per kg of fibre, cradle-to-fibre-gate. */
 export const MATERIALS: Record<MaterialKey, MaterialFactor> = {
@@ -104,7 +105,7 @@ export const MATERIALS: Record<MaterialKey, MaterialFactor> = {
 };
 
 /** Per kg of fabric. No citable dye-house data found yet. */
-export const DYE: Record<DyeKey, Impacts & SourceRef & { name: string }> = {
+export const DYE: Record<DyeKey, Inventory & SourceRef & { name: string }> = {
   conv: { name: "Conventional reactive",    co2: 3.0, water: 120, land: 0, eutro: 10,  tox: 8,   fossil: 40, ...placeholder() },
   low:  { name: "Low-impact / closed loop", co2: 1.6, water: 60,  land: 0, eutro: 4,   tox: 3,   fossil: 22, ...placeholder() },
   none: { name: "Undyed / natural",         co2: 0.3, water: 10,  land: 0, eutro: 0.5, tox: 0.5, fossil: 4,  ...placeholder() },
@@ -173,7 +174,7 @@ export const TRANSPORT_PROXY: SourceRef & { fossilMjPerKgCo2: number; toxPerKgCo
 };
 
 /** Per unit of packaging. */
-export const PACKAGING: Record<PackKey, Impacts & SourceRef & { name: string }> = {
+export const PACKAGING: Record<PackKey, Inventory & SourceRef & { name: string }> = {
   poly:  { name: "Virgin poly bag",       co2: 0.05, water: 0.3, land: 0,    eutro: 0.02, tox: 0.1,  fossil: 1.2, ...placeholder() },
   paper: { name: "Recycled paper mailer", co2: 0.04, water: 1.5, land: 0.03, eutro: 0.03, tox: 0.05, fossil: 0.5, ...placeholder() },
   none:  { name: "None",                  co2: 0,    water: 0,   land: 0,    eutro: 0,    tox: 0,    fossil: 0,   source: "n/a", year: null },

@@ -1,30 +1,43 @@
 // LCA engine: impact = activity amount × characterization factor, summed by stage.
-// Pure functions only, so it can move behind an API (or be replaced by Brightway) later.
+// Inventory indicators (source units) are computed first, then characterised into the 16 EF 3.1
+// categories (src/data/ef.ts). Pure functions only, so it can move behind an API (or be replaced
+// by Brightway) later.
 
+import { characterise, EF_CATEGORIES } from "../data/ef";
 import {
-  CATEGORIES, DYE, ELECTRICITY_PROXY, gridIntensity, KNITTING, LAUNDRY, MATERIALS, PACKAGING, SPINNING, STAGES,
+  DYE, ELECTRICITY_PROXY, gridIntensity, INDICATORS, KNITTING, LAUNDRY, MATERIALS, PACKAGING, SPINNING, STAGES,
   TRANSPORT, TRANSPORT_PROXY,
 } from "../data/factors";
-import type { CategoryKey, Impacts, LcaResult, Product, StageKey } from "./types";
+import type { CategoryKey, ImpactMetric, Impacts, Inventory, InventoryKey, LcaResult, Product, StageKey } from "./types";
 
-export const CATEGORY_KEYS = CATEGORIES.map((c) => c.key) as CategoryKey[];
+export const CATEGORY_KEYS = EF_CATEGORIES.map((c) => c.key) as CategoryKey[];
+export const INVENTORY_KEYS = INDICATORS.map((c) => c.key) as InventoryKey[];
 
-export function zeroImpacts(): Impacts {
+export function zeroInventory(): Inventory {
   return { co2: 0, water: 0, land: 0, eutro: 0, tox: 0, fossil: 0 };
 }
 
-function addScaled(target: Impacts, factor: Partial<Impacts>, scale: number): void {
-  for (const k of CATEGORY_KEYS) target[k] += (factor[k] ?? 0) * scale;
+export function zeroImpacts(): Impacts {
+  return Object.fromEntries(CATEGORY_KEYS.map((k) => [k, 0])) as Impacts;
+}
+
+function addScaled(target: Inventory, factor: Partial<Inventory>, scale: number): void {
+  for (const k of INVENTORY_KEYS) target[k] += (factor[k] ?? 0) * scale;
+}
+
+function scaleImpacts(i: Impacts, s: number): Impacts {
+  return Object.fromEntries(CATEGORY_KEYS.map((k) => [k, i[k] * s])) as Impacts;
 }
 
 /** Electricity: CO₂ from the grid (Ember 2024); fossil energy and water are rough proxies. */
-function electricity(kwh: number, country: string): Partial<Impacts> {
+function electricity(kwh: number, country: string): Partial<Inventory> {
   const g = gridIntensity(country);
   return { co2: kwh * g, fossil: kwh * ELECTRICITY_PROXY.fossilMjPerKgCo2 * g, water: kwh * ELECTRICITY_PROXY.waterLPerKwh };
 }
 
-export function calculateLca(p: Product): LcaResult {
-  const byStage = Object.fromEntries(STAGES.map((s) => [s.key, zeroImpacts()])) as Record<StageKey, Impacts>;
+/** Inventory by stage, in source units. */
+export function calculateInventory(p: Product): Record<StageKey, Inventory> {
+  const byStage = Object.fromEntries(STAGES.map((s) => [s.key, zeroInventory()])) as Record<StageKey, Inventory>;
 
   // 1. Fibre & fabric. Cutting waste means more fabric is made than ends up in the garment.
   //    Fibre factors are cradle-to-fibre-gate; spinning and knitting are electricity at the factory grid.
@@ -45,7 +58,7 @@ export function calculateLca(p: Product): LcaResult {
   // 3. Cut & sew
   addScaled(byStage.make, electricity(p.cutSewKwh, p.factoryCountry), 1);
 
-  // 4. Transport (tonne-km)
+  // 4. Transport (tonne-km, DESNZ 2024)
   for (const leg of p.transport) {
     const co2 = (p.weightKg * leg.km / 1000) * TRANSPORT[leg.mode].kgPerTkm;
     addScaled(byStage.trans, { co2, fossil: co2 * TRANSPORT_PROXY.fossilMjPerKgCo2, tox: co2 * TRANSPORT_PROXY.toxPerKgCo2 }, 1);
@@ -77,17 +90,27 @@ export function calculateLca(p: Product): LcaResult {
     const k = (p.knownCo2e as number) / raw;
     for (const s of STAGES) byStage[s.key].co2 *= k;
   }
-
-  const total = zeroImpacts();
-  for (const s of STAGES) addScaled(total, byStage[s.key], 1);
-  const wears = Math.max(1, p.expectedWears);
-  const perWear = zeroImpacts();
-  addScaled(perWear, total, 1 / wears);
-
-  return { byStage, total, perWear, wears };
+  return byStage;
 }
 
-/** Largest stage per category, with its share of the total. */
+export function calculateLca(p: Product): LcaResult {
+  const invByStage = calculateInventory(p);
+  const invTotal = zeroInventory();
+  for (const s of STAGES) addScaled(invTotal, invByStage[s.key], 1);
+  const wears = Math.max(1, p.expectedWears);
+  const invPerWear = zeroInventory();
+  addScaled(invPerWear, invTotal, 1 / wears);
+
+  const byStage = Object.fromEntries(STAGES.map((s) => [s.key, characterise(invByStage[s.key])])) as Record<StageKey, Impacts>;
+  const total = characterise(invTotal);
+  return {
+    byStage, total, perWear: scaleImpacts(total, 1 / wears),
+    inventory: { byStage: invByStage, total: invTotal, perWear: invPerWear },
+    wears,
+  };
+}
+
+/** Largest stage per EF category, with its share of the total. */
 export function hotspots(r: LcaResult): { category: CategoryKey; stage: StageKey; share: number }[] {
   return CATEGORY_KEYS.map((category) => {
     let stage: StageKey = "mat";
@@ -99,7 +122,7 @@ export function hotspots(r: LcaResult): { category: CategoryKey; stage: StageKey
   });
 }
 
-/** % change per wear for each category (positive = reduction). */
+/** % change per wear for each EF category (positive = reduction). */
 export function cutsPerWear(after: LcaResult, before: LcaResult): Impacts {
   const out = zeroImpacts();
   for (const k of CATEGORY_KEYS) {
@@ -108,8 +131,32 @@ export function cutsPerWear(after: LcaResult, before: LcaResult): Impacts {
   return out;
 }
 
-/** Equal-weighted average cut across categories, per wear. Simple stand-in for EF 3.1 single score. */
+/** Normalised (person-equivalents) and weighted contribution of each category. */
+export function weightedScores(i: Impacts): Impacts {
+  const out = zeroImpacts();
+  for (const c of EF_CATEGORIES) out[c.key] = i[c.key] * c.nf * c.weight;
+  return out;
+}
+
+/** EF-style single score in points (Pt). Multiply by 1e6 for µPt. */
+export function singleScore(i: Impacts): number {
+  const w = weightedScores(i);
+  return CATEGORY_KEYS.reduce((a, k) => a + w[k], 0);
+}
+
+/** % cut in the EF single score per wear (positive = better). */
+export function singleScoreCut(after: LcaResult, before: LcaResult): number {
+  const b = singleScore(before.perWear);
+  return b ? (1 - singleScore(after.perWear) / b) * 100 : 0;
+}
+
+/** Legacy: equal-weighted average cut across the 6 inventory indicators, per wear. */
 export function averageCut(after: LcaResult, before: LcaResult): number {
-  const c = cutsPerWear(after, before);
-  return CATEGORY_KEYS.reduce((a, k) => a + c[k], 0) / CATEGORY_KEYS.length;
+  const cut = (k: InventoryKey) => (before.inventory.perWear[k] ? (1 - after.inventory.perWear[k] / before.inventory.perWear[k]) * 100 : 0);
+  return INVENTORY_KEYS.reduce((a, k) => a + cut(k), 0) / INVENTORY_KEYS.length;
+}
+
+/** The overall impact cut used by perceived value, in the selected metric. Defaults to the EF single score. */
+export function impactCut(after: LcaResult, before: LcaResult, metric: ImpactMetric = "ef-single"): number {
+  return metric === "average" ? averageCut(after, before) : singleScoreCut(after, before);
 }

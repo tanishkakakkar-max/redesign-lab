@@ -1,6 +1,16 @@
 // Shared types for the Redesign Lab engine. Pure data, no React.
 
-export type CategoryKey = "co2" | "water" | "land" | "eutro" | "tox" | "fossil";
+/**
+ * Inventory-level indicators in the units the source data reports (kg CO₂e, L blue water,
+ * m²·yr, g PO₄e, toxicity points, MJ). Factors in src/data/factors.ts use these.
+ */
+export type InventoryKey = "co2" | "water" | "land" | "eutro" | "tox" | "fossil";
+export type Inventory = Record<InventoryKey, number>;
+
+/** The 16 EF 3.1 impact categories, in EF units. See src/data/ef.ts. */
+export type CategoryKey =
+  | "cc" | "od" | "ir" | "pof" | "pm" | "htc" | "htnc" | "ac"
+  | "euf" | "eum" | "eut" | "ecof" | "lu" | "wu" | "ruf" | "rumm";
 export type Impacts = Record<CategoryKey, number>;
 
 export type StageKey = "mat" | "dye" | "make" | "trans" | "pack" | "use" | "eol";
@@ -43,11 +53,17 @@ export interface Product {
 }
 
 export interface LcaResult {
+  /** EF 3.1 categories */
   byStage: Record<StageKey, Impacts>;
   total: Impacts;
   perWear: Impacts;
+  /** The same result at inventory level (source units), kept for the legacy average and KPIs. */
+  inventory: { byStage: Record<StageKey, Inventory>; total: Inventory; perWear: Inventory };
   wears: number;
 }
+
+/** How a design's overall impact change is measured. */
+export type ImpactMetric = "ef-single" | "average";
 
 /** Noticeability / perception dimensions, scored 0–3 per lever. */
 export type PerceptionDim = "price" | "quality" | "look" | "convenience" | "eco" | "longevity" | "feel";
@@ -79,13 +95,15 @@ export interface PvSettings {
   priceJnd: number;
   /** Impact cut (%) needed before an eco claim reads as meaningful */
   claimThreshold: number;
+  /** "ef-single" = EF-style normalised & weighted single score (default); "average" = legacy equal-weighted average of 6 indicators. */
+  impactMetric?: ImpactMetric;
 }
 
 export interface LeverEvaluation {
   lever: Lever;
   product: Product;
   result: LcaResult;
-  /** Average % cut per wear across all categories (positive = better). */
+  /** % cut per wear in the selected impact metric (positive = better). */
   impactCut: number;
   co2Cut: number;
   score: PvScore;

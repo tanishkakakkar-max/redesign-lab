@@ -1,6 +1,6 @@
 // Evaluate each lever alone, then build a bundle greedily (best perceived value first).
 
-import { averageCut, calculateLca } from "./lca";
+import { calculateLca, impactCut as cutOf } from "./lca";
 import { conflicts, LEVERS } from "./levers";
 import { scorePerceivedValue } from "./perceivedValue";
 import type { Lever, LeverEvaluation, PerceptionDim, Product, PvSettings, Recommendation, SegmentWeights } from "./types";
@@ -17,8 +17,8 @@ export function evaluateLevers(
     .map((lever) => {
       const q = lever.apply(product);
       const result = calculateLca(q);
-      const impactCut = averageCut(result, base);
-      const co2Cut = base.perWear.co2 ? (1 - result.perWear.co2 / base.perWear.co2) * 100 : 0;
+      const impactCut = cutOf(result, base, settings.impactMetric);
+      const co2Cut = base.perWear.cc ? (1 - result.perWear.cc / base.perWear.cc) * 100 : 0;
       const score = scorePerceivedValue(
         { impactCut, pricePct: lever.pricePct, sacrifice: lever.sacrifice, benefit: lever.benefit },
         weights, settings,
@@ -64,7 +64,7 @@ export function recommend(
   if (!chosen.length) return null;
 
   const result = calculateLca(current);
-  const impactCut = averageCut(result, base);
+  const impactCut = cutOf(result, base, settings.impactMetric);
   const score = scorePerceivedValue({ impactCut, pricePct, sacrifice, benefit }, weights, settings);
   return {
     levers: chosen, justifiedOverJnd: justified, product: current, result,

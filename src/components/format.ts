@@ -9,3 +9,12 @@ export const STAGE_COLORS: Record<string, string> = {
   mat: "var(--s1)", dye: "var(--s2)", make: "var(--s3)", trans: "var(--s4)",
   pack: "var(--s5)", use: "var(--s6)", eol: "var(--s7)",
 };
+
+/** Compact number for values spanning many orders of magnitude (EF units). */
+export const sci = (v: number) => {
+  const a = Math.abs(v);
+  if (a === 0) return "0";
+  if (a >= 1000) return Math.round(v).toLocaleString();
+  if (a >= 0.01) return v.toPrecision(3);
+  return v.toExponential(2);
+};

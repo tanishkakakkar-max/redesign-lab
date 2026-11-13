@@ -8,7 +8,7 @@ import { EXAMPLE_TEE } from "./data/example";
 import { DEFAULT_SETTINGS, SEGMENTS } from "./data/segments";
 import { calculateLca } from "./lib/lca";
 import { evaluateLevers, recommend } from "./lib/recommend";
-import type { Product, PvSettings } from "./lib/types";
+import type { ImpactMetric, Product, PvSettings } from "./lib/types";
 
 export default function App() {
   const [product, setProduct] = useState<Product>(EXAMPLE_TEE);
@@ -31,7 +31,7 @@ export default function App() {
     <div className="wrap">
       <header className="top">
         <div>
-          <div className="tag">Screening-level LCA · cradle-to-grave · 6 impact categories</div>
+          <div className="tag">Screening-level LCA · cradle-to-grave · 16 EF 3.1 impact categories</div>
           <h1>Redesign Lab</h1>
           <p className="sub">
             Enter an existing product, see its life cycle impact by stage, and get the redesign with the best
@@ -67,6 +67,13 @@ export default function App() {
               <label>Price JND (%)
                 <input id="jnd" type="number" min={1} max={40} value={settings.priceJnd}
                   onChange={(e) => setSettings({ ...settings, priceJnd: Number(e.target.value) || 1 })} />
+              </label>
+              <label>Impact measure
+                <select id="metric" value={settings.impactMetric ?? "ef-single"}
+                  onChange={(e) => setSettings({ ...settings, impactMetric: e.target.value as ImpactMetric })}>
+                  <option value="ef-single">EF single score</option>
+                  <option value="average">Average of 6 (legacy)</option>
+                </select>
               </label>
               <label>Eco claim needs (% cut)
                 <input id="claim" type="number" min={1} max={60} value={settings.claimThreshold}
