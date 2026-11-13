@@ -147,6 +147,7 @@ export default function App() {
           <DesignsPanel report={report} summary={summary} aiIdeas={brainstorm.ideas} critiqueLog={critiqueLog} citations={citations} onLoad={loadDesign} />
         </main>
       </div>
+      <footer className="foot">Screening-level LCA, not verified.</footer>
     </div>
   );
 }

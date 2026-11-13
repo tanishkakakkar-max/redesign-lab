@@ -9,6 +9,7 @@ import { recommend } from "../lib/recommend";
 import type { DesignReport } from "../lib/report";
 import type { Product, PvSettings } from "../lib/types";
 import { sci, signed, signedPct } from "./format";
+import { apiFetch } from "./api";
 import { downloadReportPdf } from "./reportPdf";
 
 interface Summary { singleScore_uPt: number; co2PerWear: number; recommended: string[]; perceivedValue: number | null; impactCut: number | null }
@@ -45,10 +46,11 @@ export function DesignsPanel({ report, summary, aiIdeas, critiqueLog, citations,
   const [pick, setPick] = useState<[string, string]>(["", ""]);
   const [pair, setPair] = useState<[SavedDesign, SavedDesign] | null>(null);
 
-  async function refresh() {
+  async function refresh(interactive = false) {
     try {
-      const r = await fetch("/api/designs");
+      const r = await apiFetch("/api/designs", {}, { prompt: interactive });
       const j = await r.json();
+      if (r.status === 401) { setStorage("locked"); return; }
       if (!r.ok) throw new Error(j.error);
       setItems(j.designs); setStorage(j.storage);
     } catch { setStorage("unavailable"); }
@@ -59,29 +61,29 @@ export function DesignsPanel({ report, summary, aiIdeas, critiqueLog, citations,
     if (!report || !summary) return;
     setBusy(true); setMsg("");
     try {
-      const r = await fetch("/api/designs", {
+      const r = await apiFetch("/api/designs", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: name.trim() || report.product.name, product: report.product, segmentId: report.segment.id, settings: report.settings, aiIdeas, summary, critiqueLog }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error);
       setMsg(`Saved “${j.name}”${critiqueLog ? " with its critique log" : ""}.`); setName("");
-      refresh();
+      refresh(true);
     } catch (e) { setMsg(`Not saved: ${(e as Error).message}`); }
     finally { setBusy(false); }
   }
 
   async function load(id: string): Promise<SavedDesign> {
-    const r = await fetch(`/api/designs/${id}`);
+    const r = await apiFetch(`/api/designs/${id}`);
     const j = await r.json();
     if (!r.ok) throw new Error(j.error);
     return j;
   }
 
   async function remove(id: string) {
-    await fetch(`/api/designs/${id}`, { method: "DELETE" });
+    await apiFetch(`/api/designs/${id}`, { method: "DELETE" });
     if (pick.includes(id)) { setPick(["", ""]); setPair(null); }
-    refresh();
+    refresh(true);
   }
 
   async function compare() {
@@ -106,10 +108,13 @@ export function DesignsPanel({ report, summary, aiIdeas, critiqueLog, citations,
         <label className="wide">Save as
           <input value={name} placeholder={report?.product.name ?? ""} maxLength={120} onChange={(e) => setName(e.target.value)} />
         </label>
-        <button type="button" className="btn" disabled={!report || busy || storage === "unavailable"} onClick={save}>{busy ? "Saving…" : "Save design"}</button>
+        <button type="button" className="btn" disabled={!report || busy || storage === "unavailable" || storage === "none"} onClick={save}>{busy ? "Saving…" : "Save design"}</button>
       </div>
       <p className="hint">
-        {storage === "supabase" ? "Saving to Supabase." : storage === "file" ? "Saving to a local file (server/.data). Add Supabase keys to .env to save to Supabase." : storage === "unavailable" ? "API server not reachable: saving is off." : ""}
+        {storage === "supabase" ? "Saving to Supabase." : storage === "file" ? "Saving to a local file (server/.data). Add Supabase keys to .env to save to Supabase."
+          : storage === "none" ? "Saving is off on this deployment (it needs Supabase). Exports still work."
+          : storage === "locked" ? <>Saved designs need the access code. <button type="button" className="linkbtn" onClick={() => refresh(true)}>Enter code</button></>
+          : storage === "unavailable" ? "API server not reachable: saving is off." : ""}
         {msg && <> · {msg}</>}
       </p>
 

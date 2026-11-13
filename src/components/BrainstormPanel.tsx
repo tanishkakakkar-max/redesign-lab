@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Lever, Product } from "../lib/types";
+import { apiFetch } from "./api";
 
 export interface BrainstormState { ideas: unknown[]; rejected: { name: string; reason: string }[] }
 
@@ -12,7 +13,7 @@ export function BrainstormPanel({ product, levers, onIdeas, state, aiLevers }: {
   async function run() {
     setBusy(true); setError("");
     try {
-      const r = await fetch("/api/brainstorm", {
+      const r = await apiFetch("/api/brainstorm", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ product, existing: levers.map((l) => ({ id: l.id, name: l.name })) }),
       });

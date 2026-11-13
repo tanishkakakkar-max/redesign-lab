@@ -7,12 +7,13 @@ import { leversFor } from "../lib/categories";
 import { buildVariant } from "../lib/levers";
 import { equationText } from "../lib/perceivedValue";
 import type { LcaResult, Lever, Product, PvSettings, Segment } from "../lib/types";
+import { apiFetch } from "./api";
 import { signed, signedPct } from "./format";
 
 type CriticSource = "claude" | "offline";
 
 async function serverCritic(req: CritiqueRequest): Promise<CritiqueResponse & { critic?: CriticSource; warning?: string }> {
-  const res = await fetch("/api/critique", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req) });
+  const res = await apiFetch("/api/critique", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req) });
   if (!res.ok) throw new Error(`Critique server returned ${res.status}`);
   return res.json();
 }

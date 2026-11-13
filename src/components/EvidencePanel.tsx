@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { type CitationStore, type CitedValue, citationLabel } from "../lib/citations";
 import type { Hit } from "../lib/retrieval";
 import type { Lever, PerceptionDim, PvSettings } from "../lib/types";
+import { apiFetch } from "./api";
 
 const DIMS: PerceptionDim[] = ["price", "quality", "look", "convenience", "eco", "longevity", "feel"];
 
@@ -42,7 +43,7 @@ export function EvidencePanel({ levers, settings, citations, status, onSaved }: 
       ? { kind: "threshold", key: parsed.key, current: parsed.current }
       : { kind: "lever", leverId: parsed.leverId, leverName: parsed.lever.name, leverNote: parsed.lever.note, dim: parsed.dim, current: parsed.current };
     try {
-      const r = await fetch("/api/research/propose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = await apiFetch("/api/research/propose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) throw new Error(`Server returned ${r.status}`);
       setResult(await r.json());
     } catch (e) {
@@ -52,7 +53,7 @@ export function EvidencePanel({ levers, settings, citations, status, onSaved }: 
 
   async function save(citation: CitedValue | null) {
     const t = parsed.kind === "threshold" ? { kind: "threshold", key: parsed.key } : { kind: "lever", leverId: parsed.leverId, dim: parsed.dim };
-    const r = await fetch("/api/research/citations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target: t, citation }) });
+    const r = await apiFetch("/api/research/citations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target: t, citation }) });
     const j = await r.json();
     if (!r.ok) { setError(j.error ?? "Could not save."); return; }
     onSaved(j);

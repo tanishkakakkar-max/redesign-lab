@@ -31,7 +31,7 @@ export interface SavedDesign extends DesignInput { id: string; createdAt: string
 export type DesignListItem = Pick<SavedDesign, "id" | "name" | "createdAt" | "segmentId" | "summary"> & { productName: string; hasCritique: boolean };
 
 export interface DesignStore {
-  kind: "supabase" | "file";
+  kind: "supabase" | "file" | "none";
   list(): Promise<DesignListItem[]>;
   get(id: string): Promise<SavedDesign | null>;
   save(d: DesignInput): Promise<SavedDesign>;
@@ -142,9 +142,19 @@ interface RunRow {
   products: { name: string; data: Product }; critique_logs?: { id?: string; log?: unknown }[];
 }
 
+/** Serverless hosts (Vercel) have a read-only file system: without Supabase, saving is off. */
+export class NoStore implements DesignStore {
+  kind = "none" as const;
+  async list() { return []; }
+  async get() { return null; }
+  async save(): Promise<SavedDesign> { throw new Error("Saving needs Supabase on this deployment (set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)."); }
+  async remove() {}
+}
+
 export function createStore(): DesignStore {
   const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (url && key) return new SupabaseStore(url, key);
+  if (process.env.VERCEL) return new NoStore();
   const here = path.dirname(fileURLToPath(import.meta.url));
   return new FileStore(process.env.DESIGNS_FILE ?? path.join(here, ".data", "designs.json"));
 }

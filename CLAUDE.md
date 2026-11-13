@@ -40,9 +40,11 @@ src/lib/        PURE engine, no React, no fetch:
   *.test.ts       hand-calculated fixtures (tee, sneaker) + behaviour tests
 src/components/ React UI (ProductForm, ImpactPanel, LeverTable, BrainstormPanel, RecommendationPanel, CritiquePanel,
                 EvidencePanel, DesignsPanel + reportPdf.ts)
-server/         Express API. index.ts (/api/health, /api/critique, /api/brainstorm, /api/designs, /api/research/*)
+server/         Express API. app.ts = createApp() with all routes (/api/health, /api/critique, /api/brainstorm,
+                /api/designs, /api/research/*), optional ACCESS_CODE gate; index.ts = local listener + dist/
   claudeCritic.ts (Anthropic SDK), brainstorm.ts, storage.ts (Supabase REST if SUPABASE_* set, else server/.data)
   research/       indexer.ts, store.ts (index + citations.json), propose.ts (cited value from Claude)
+api/index.ts    Vercel serverless entry (exports createApp()); vercel.json rewrites /api/* to it
 supabase/       schema.sql (products, runs, critique_logs)
 research/       JND paper PDFs (gitignored) + citations.json (committed)
 ```
