@@ -2,9 +2,10 @@
 // rounds and every data source. Pure and JSON-serialisable: used for JSON/PDF export and saving.
 
 import { EF_CATEGORIES, EF_SOURCE } from "../data/ef";
-import { INDICATORS, isPlaceholder, STAGES } from "../data/factors";
+import { INDICATORS, isPlaceholder } from "../data/factors";
+import { categoryOf } from "./categories";
 import { citationLabel } from "./citations";
-import { singleScore, weightedScores } from "./lca";
+import { singleScore, stagesOf, weightedScores } from "./lca";
 import { equationText } from "./perceivedValue";
 import { citation, usedSources } from "./sources";
 import type { LcaResult, Lever, Product, PvSettings, Recommendation, Segment } from "./types";
@@ -16,6 +17,9 @@ export interface DesignReport {
   createdAt: string;
   disclaimer: string;
   product: Product;
+  /** Product category and a plain-language summary of the inputs. */
+  category: string;
+  inputs: string[];
   segment: { id: string; name: string };
   settings: PvSettings;
   lca: {
@@ -45,12 +49,16 @@ export function buildReport(opts: {
 }): DesignReport {
   const { product, base, rec } = opts;
   const w = weightedScores(base.perWear);
+  const stages = stagesOf(product);
+  const cat = categoryOf(product);
   const score = singleScore(base.perWear) || 1;
   return {
     title: `${product.name}: redesign report`,
     createdAt: opts.createdAt ?? new Date().toISOString(),
     disclaimer: REPORT_DISCLAIMER,
     product,
+    category: cat.name,
+    inputs: cat.describe(product),
     segment: { id: opts.segment.id, name: opts.segment.name },
     settings: opts.settings,
     lca: {
@@ -60,7 +68,7 @@ export function buildReport(opts: {
       categories: EF_CATEGORIES.map((c) => ({
         key: c.key, name: c.name, unit: c.unit, basis: c.basis,
         perUnit: base.total[c.key], perWear: base.perWear[c.key], scoreShare: w[c.key] / score,
-        byStage: Object.fromEntries(STAGES.map((s) => [s.name, base.byStage[s.key][c.key]])),
+        byStage: Object.fromEntries(stages.map((s) => [s.name, base.byStage[s.key][c.key]])),
       })),
       inventoryPerUnit: Object.fromEntries(INDICATORS.map((i) => [i.name, { value: base.inventory.total[i.key], unit: i.unit }])),
     },
@@ -80,7 +88,7 @@ export function buildReport(opts: {
     critique: opts.critiqueLog ?? null,
     sources: [
       ...usedSources(product).map((u) => ({
-        factor: u.label, stage: STAGES.find((s) => s.key === u.stage)!.name, source: u.ref.source, year: u.ref.year,
+        factor: u.label, stage: stages.find((s) => s.key === u.stage)?.name ?? u.stage, source: u.ref.source, year: u.ref.year,
         ...(u.ref.url ? { url: u.ref.url } : {}), placeholder: isPlaceholder(u.ref), detail: citation(u.ref),
       })),
       { factor: "EF normalisation & weighting", stage: "Single score", source: EF_SOURCE.source, year: EF_SOURCE.year, url: EF_SOURCE.url, placeholder: false, detail: EF_SOURCE.source },

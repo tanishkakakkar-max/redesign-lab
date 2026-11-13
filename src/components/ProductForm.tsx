@@ -1,60 +1,152 @@
-import { DYE, GRID, MATERIALS, PACKAGING, TRANSPORT } from "../data/factors";
-import type { DyeKey, MaterialKey, PackKey, Product, TransportMode, WashTemp } from "../lib/types";
+import { ADHESIVES, DYE, GRID, MATERIALS, PACKAGING, SOLES, TRANSPORT } from "../data/factors";
+import { CATEGORY_DEFS } from "../lib/categories";
+import {
+  type AdhesiveKey, type ApparelProduct, type BaseProduct, type DyeKey, type FootwearProduct, isFootwear, type MaterialKey,
+  type MaterialLine, type PackKey, type Product, type ProductCategory, type SoleKey, type SoleLine, type TransportMode, type WashTemp,
+} from "../lib/types";
 
 const COUNTRIES = Object.keys(GRID).sort();
+const num = (v: string) => (v === "" ? 0 : Number(v));
+const APPAREL_MATERIALS = Object.entries(MATERIALS).filter(([, f]) => (f.use ?? "both") !== "footwear");
+const PACK_OPTIONS: Record<ProductCategory, PackKey[]> = { apparel: ["poly", "paper", "none"], footwear: ["box", "rbox", "paper", "none"] };
 
 export function ProductForm({ product: p, onChange }: { product: Product; onChange: (p: Product) => void }) {
-  const set = <K extends keyof Product>(k: K, v: Product[K]) => onChange({ ...p, [k]: v });
-  const num = (v: string) => (v === "" ? 0 : Number(v));
-  const matSum = p.materials.reduce((a, m) => a + m.percent, 0);
+  const category: ProductCategory = isFootwear(p) ? "footwear" : "apparel";
+  const setBase = <K extends keyof BaseProduct>(k: K, v: BaseProduct[K]) => onChange({ ...p, [k]: v } as Product);
 
   return (
     <form className="panel inputs" onSubmit={(e) => e.preventDefault()} autoComplete="off">
       <fieldset>
         <legend>Product</legend>
+        <label>Product type
+          <select id="category" value={category} onChange={(e) => onChange(structuredClone(CATEGORY_DEFS[e.target.value as ProductCategory].example))}>
+            {Object.values(CATEGORY_DEFS).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+        <p className="hint">Switching type loads that category's example product.</p>
         <label>Product name
-          <input id="name" value={p.name} onChange={(e) => set("name", e.target.value)} />
+          <input id="name" value={p.name} onChange={(e) => setBase("name", e.target.value)} />
         </label>
         <div className="row2">
-          <label>Weight (g)
-            <input id="weight" type="number" min={20} step={5} value={Math.round(p.weightKg * 1000)}
-              onChange={(e) => set("weightKg", num(e.target.value) / 1000)} />
-          </label>
+          {!isFootwear(p) ? (
+            <label>Weight (g)
+              <input id="weight" type="number" min={20} step={5} value={Math.round(p.weightKg * 1000)}
+                onChange={(e) => onChange({ ...p, weightKg: num(e.target.value) / 1000 })} />
+            </label>
+          ) : <span />}
           <label>Retail price ($)
-            <input id="price" type="number" min={1} value={p.retailPrice} onChange={(e) => set("retailPrice", num(e.target.value))} />
+            <input id="price" type="number" min={1} value={p.retailPrice} onChange={(e) => setBase("retailPrice", num(e.target.value))} />
           </label>
         </div>
         <div className="mode" role="radiogroup" aria-label="Input path">
-          <label><input type="radio" name="mode" checked={p.inputMode === "calc"} onChange={() => set("inputMode", "calc")} />Calculate from data</label>
-          <label><input type="radio" name="mode" checked={p.inputMode === "known"} onChange={() => set("inputMode", "known")} />I have an LCA number</label>
+          <label><input type="radio" name="mode" checked={p.inputMode === "calc"} onChange={() => setBase("inputMode", "calc")} />Calculate from data</label>
+          <label><input type="radio" name="mode" checked={p.inputMode === "known"} onChange={() => setBase("inputMode", "known")} />I have an LCA number</label>
         </div>
         {p.inputMode === "known" && (
-          <label>Your climate result (kg CO₂e per unit, cradle-to-grave)
-            <input id="known" type="number" min={0} step={0.1} value={p.knownCo2e ?? 0} onChange={(e) => set("knownCo2e", num(e.target.value))} />
+          <label>Your climate result (kg CO₂e per {isFootwear(p) ? "pair" : "unit"}, cradle-to-grave)
+            <input id="known" type="number" min={0} step={0.1} value={p.knownCo2e ?? 0} onChange={(e) => setBase("knownCo2e", num(e.target.value))} />
           </label>
         )}
       </fieldset>
 
+      {isFootwear(p) ? <FootwearFields p={p} onChange={onChange} /> : <ApparelFields p={p} onChange={onChange} />}
+
       <fieldset>
-        <legend>Materials (by weight)</legend>
-        {p.materials.map((m, i) => (
-          <div className="mrow" key={i}>
-            <select aria-label={`Material ${i + 1}`} value={m.material}
-              onChange={(e) => set("materials", p.materials.map((x, j) => (j === i ? { ...x, material: e.target.value as MaterialKey } : x)))}>
-              {Object.entries(MATERIALS).map(([k, f]) => <option key={k} value={k}>{f.name}</option>)}
+        <legend>Transport legs</legend>
+        {p.transport.map((l, i) => (
+          <div className="trow" key={i}>
+            <select aria-label={`Mode ${i + 1}`} value={l.mode}
+              onChange={(e) => setBase("transport", p.transport.map((x, j) => (j === i ? { ...x, mode: e.target.value as TransportMode } : x)))}>
+              {Object.keys(TRANSPORT).map((m) => <option key={m}>{m}</option>)}
             </select>
-            <input type="number" min={0} max={100} aria-label="Percent" value={m.percent}
-              onChange={(e) => set("materials", p.materials.map((x, j) => (j === i ? { ...x, percent: num(e.target.value) } : x)))} />
-            <button type="button" className="x" aria-label="Remove material" disabled={p.materials.length === 1}
-              onClick={() => set("materials", p.materials.filter((_, j) => j !== i))}>×</button>
+            <input type="number" min={0} step={50} aria-label="Distance (km)" value={l.km}
+              onChange={(e) => setBase("transport", p.transport.map((x, j) => (j === i ? { ...x, km: num(e.target.value) } : x)))} />
+            <button type="button" className="x" aria-label="Remove leg" onClick={() => setBase("transport", p.transport.filter((_, j) => j !== i))}>×</button>
           </div>
         ))}
-        <button type="button" className="add" onClick={() => set("materials", [...p.materials, { material: "poly", percent: 0 }])}>+ Add material</button>
-        <p className={`hint ${matSum === 100 ? "" : "bad"}`}>
-          {matSum === 100 ? "Total 100%" : `Total ${matSum}%. Percentages are normalised to 100.`}
-        </p>
+        <button type="button" className="add" onClick={() => setBase("transport", [...p.transport, { mode: "truck", km: 100 }])}>+ Add leg</button>
       </fieldset>
 
+      <fieldset>
+        <legend>Use and end of life</legend>
+        <div className="row2">
+          <label>Expected wears
+            <input type="number" min={1} step={5} value={p.expectedWears} onChange={(e) => setBase("expectedWears", Math.max(1, num(e.target.value)))} />
+          </label>
+          {!isFootwear(p) ? (
+            <label>Wears per wash
+              <input type="number" min={1} value={p.wearsPerWash} onChange={(e) => onChange({ ...p, wearsPerWash: Math.max(1, num(e.target.value)) })} />
+            </label>
+          ) : <span />}
+        </div>
+        {!isFootwear(p) && (
+          <div className="row2">
+            <label>Wash temperature
+              <select value={p.washTempC} onChange={(e) => onChange({ ...p, washTempC: Number(e.target.value) as WashTemp })}>
+                <option value={30}>30 °C</option><option value={40}>40 °C</option><option value={60}>60 °C</option>
+              </select>
+            </label>
+            <label>Tumble dried
+              <select value={p.tumbleDry ? "1" : "0"} onChange={(e) => onChange({ ...p, tumbleDry: e.target.value === "1" })}>
+                <option value="1">Yes</option><option value="0">No</option>
+              </select>
+            </label>
+          </div>
+        )}
+        <label>Where it's used
+          <select value={p.useCountry} onChange={(e) => setBase("useCountry", e.target.value)}>
+            {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </label>
+        {isFootwear(p) && <p className="hint">Shoe care (cleaning) is negligible at screening level, so footwear has no use stage.</p>}
+        <div className="row2">
+          <label>Landfill (%)
+            <input type="number" min={0} max={100} value={Math.round(p.eolLandfill * 100)} onChange={(e) => setBase("eolLandfill", num(e.target.value) / 100)} />
+          </label>
+          <label>Incinerated (%)
+            <input type="number" min={0} max={100} value={Math.round(p.eolIncineration * 100)} onChange={(e) => setBase("eolIncineration", num(e.target.value) / 100)} />
+          </label>
+        </div>
+        <p className="hint">The rest is assumed reused or recycled.</p>
+      </fieldset>
+    </form>
+  );
+}
+
+function Lines<K extends string>({ lines, options, label, onChange, addDefault }: {
+  lines: { material: K; percent: number }[]; options: [string, { name: string }][]; label: string;
+  onChange: (l: { material: K; percent: number }[]) => void; addDefault: K;
+}) {
+  const sum = lines.reduce((a, m) => a + m.percent, 0);
+  return (
+    <>
+      {lines.map((m, i) => (
+        <div className="mrow" key={i}>
+          <select aria-label={`${label} ${i + 1}`} value={m.material}
+            onChange={(e) => onChange(lines.map((x, j) => (j === i ? { ...x, material: e.target.value as K } : x)))}>
+            {options.map(([k, f]) => <option key={k} value={k}>{f.name}</option>)}
+          </select>
+          <input type="number" min={0} max={100} aria-label="Percent" value={m.percent}
+            onChange={(e) => onChange(lines.map((x, j) => (j === i ? { ...x, percent: num(e.target.value) } : x)))} />
+          <button type="button" className="x" aria-label={`Remove ${label.toLowerCase()}`} disabled={lines.length === 1}
+            onClick={() => onChange(lines.filter((_, j) => j !== i))}>×</button>
+        </div>
+      ))}
+      <button type="button" className="add" onClick={() => onChange([...lines, { material: addDefault, percent: 0 }])}>+ Add {label.toLowerCase()}</button>
+      <p className={`hint ${sum === 100 ? "" : "bad"}`}>{sum === 100 ? "Total 100%" : `Total ${sum}%. Percentages are normalised to 100.`}</p>
+    </>
+  );
+}
+
+function ApparelFields({ p, onChange }: { p: ApparelProduct; onChange: (p: Product) => void }) {
+  const set = <K extends keyof ApparelProduct>(k: K, v: ApparelProduct[K]) => onChange({ ...p, [k]: v });
+  return (
+    <>
+      <fieldset>
+        <legend>Materials (by weight)</legend>
+        <Lines<MaterialKey> lines={p.materials} options={APPAREL_MATERIALS} label="Material" addDefault="poly"
+          onChange={(l) => set("materials", l as MaterialLine[])} />
+      </fieldset>
       <fieldset>
         <legend>Making</legend>
         <div className="row2">
@@ -77,66 +169,71 @@ export function ProductForm({ product: p, onChange }: { product: Product; onChan
             <input type="number" min={0} max={60} value={Math.round(p.cuttingWaste * 100)} onChange={(e) => set("cuttingWaste", num(e.target.value) / 100)} />
           </label>
         </div>
-        <label>Packaging
-          <select value={p.packaging} onChange={(e) => set("packaging", e.target.value as PackKey)}>
-            {Object.entries(PACKAGING).map(([k, d]) => <option key={k} value={k}>{d.name}</option>)}
-          </select>
+        <Packaging p={p} options={PACK_OPTIONS.apparel} onChange={onChange} />
+      </fieldset>
+    </>
+  );
+}
+
+function FootwearFields({ p, onChange }: { p: FootwearProduct; onChange: (p: Product) => void }) {
+  const set = <K extends keyof FootwearProduct>(k: K, v: FootwearProduct[K]) => onChange({ ...p, [k]: v });
+  return (
+    <>
+      <fieldset>
+        <legend>Upper</legend>
+        <Lines<MaterialKey> lines={p.upper.materials} options={Object.entries(MATERIALS)} label="Material" addDefault="poly"
+          onChange={(l) => set("upper", { ...p.upper, materials: l as MaterialLine[] })} />
+        <div className="row2">
+          <label>Upper weight per pair (g)
+            <input type="number" min={10} step={5} value={Math.round(p.upper.weightKg * 1000)} onChange={(e) => set("upper", { ...p.upper, weightKg: num(e.target.value) / 1000 })} />
+          </label>
+          <label>Cutting waste (%)
+            <input type="number" min={0} max={60} value={Math.round(p.upper.cuttingWaste * 100)} onChange={(e) => set("upper", { ...p.upper, cuttingWaste: num(e.target.value) / 100 })} />
+          </label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Sole and midsole</legend>
+        <Lines<SoleKey> lines={p.sole.materials} options={Object.entries(SOLES)} label="Compound" addDefault="eva"
+          onChange={(l) => set("sole", { ...p.sole, materials: l as SoleLine[] })} />
+        <label>Sole weight per pair (g)
+          <input type="number" min={10} step={5} value={Math.round(p.sole.weightKg * 1000)} onChange={(e) => set("sole", { ...p.sole, weightKg: num(e.target.value) / 1000 })} />
         </label>
       </fieldset>
-
       <fieldset>
-        <legend>Transport legs</legend>
-        {p.transport.map((l, i) => (
-          <div className="trow" key={i}>
-            <select aria-label={`Mode ${i + 1}`} value={l.mode}
-              onChange={(e) => set("transport", p.transport.map((x, j) => (j === i ? { ...x, mode: e.target.value as TransportMode } : x)))}>
-              {Object.keys(TRANSPORT).map((m) => <option key={m}>{m}</option>)}
+        <legend>Making</legend>
+        <div className="row2">
+          <label>Factory country
+            <select value={p.factoryCountry} onChange={(e) => set("factoryCountry", e.target.value)}>
+              {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
             </select>
-            <input type="number" min={0} step={50} aria-label="Distance (km)" value={l.km}
-              onChange={(e) => set("transport", p.transport.map((x, j) => (j === i ? { ...x, km: num(e.target.value) } : x)))} />
-            <button type="button" className="x" aria-label="Remove leg" onClick={() => set("transport", p.transport.filter((_, j) => j !== i))}>×</button>
-          </div>
-        ))}
-        <button type="button" className="add" onClick={() => set("transport", [...p.transport, { mode: "truck", km: 100 }])}>+ Add leg</button>
+          </label>
+          <label>Assembly energy (kWh / pair)
+            <input type="number" min={0} step={0.5} value={p.assemblyKwh} onChange={(e) => set("assemblyKwh", num(e.target.value))} />
+          </label>
+        </div>
+        <div className="row2">
+          <label>Adhesive
+            <select value={p.adhesive.type} onChange={(e) => set("adhesive", { ...p.adhesive, type: e.target.value as AdhesiveKey })}>
+              {Object.entries(ADHESIVES).map(([k, a]) => <option key={k} value={k}>{a.name}</option>)}
+            </select>
+          </label>
+          <label>Adhesive (g / pair)
+            <input type="number" min={0} step={5} value={Math.round(p.adhesive.kg * 1000)} onChange={(e) => set("adhesive", { ...p.adhesive, kg: num(e.target.value) / 1000 })} />
+          </label>
+        </div>
+        <Packaging p={p} options={PACK_OPTIONS.footwear} onChange={onChange} />
       </fieldset>
+    </>
+  );
+}
 
-      <fieldset>
-        <legend>Use and end of life</legend>
-        <div className="row2">
-          <label>Expected wears
-            <input type="number" min={1} step={5} value={p.expectedWears} onChange={(e) => set("expectedWears", Math.max(1, num(e.target.value)))} />
-          </label>
-          <label>Wears per wash
-            <input type="number" min={1} value={p.wearsPerWash} onChange={(e) => set("wearsPerWash", Math.max(1, num(e.target.value)))} />
-          </label>
-        </div>
-        <div className="row2">
-          <label>Wash temperature
-            <select value={p.washTempC} onChange={(e) => set("washTempC", Number(e.target.value) as WashTemp)}>
-              <option value={30}>30 °C</option><option value={40}>40 °C</option><option value={60}>60 °C</option>
-            </select>
-          </label>
-          <label>Tumble dried
-            <select value={p.tumbleDry ? "1" : "0"} onChange={(e) => set("tumbleDry", e.target.value === "1")}>
-              <option value="1">Yes</option><option value="0">No</option>
-            </select>
-          </label>
-        </div>
-        <label>Where it's used
-          <select value={p.useCountry} onChange={(e) => set("useCountry", e.target.value)}>
-            {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </label>
-        <div className="row2">
-          <label>Landfill (%)
-            <input type="number" min={0} max={100} value={Math.round(p.eolLandfill * 100)} onChange={(e) => set("eolLandfill", num(e.target.value) / 100)} />
-          </label>
-          <label>Incinerated (%)
-            <input type="number" min={0} max={100} value={Math.round(p.eolIncineration * 100)} onChange={(e) => set("eolIncineration", num(e.target.value) / 100)} />
-          </label>
-        </div>
-        <p className="hint">The rest is assumed reused or recycled.</p>
-      </fieldset>
-    </form>
+function Packaging({ p, options, onChange }: { p: Product; options: PackKey[]; onChange: (p: Product) => void }) {
+  return (
+    <label>Packaging
+      <select value={p.packaging} onChange={(e) => onChange({ ...p, packaging: e.target.value as PackKey } as Product)}>
+        {options.map((k) => <option key={k} value={k}>{PACKAGING[k].name}</option>)}
+      </select>
+    </label>
   );
 }

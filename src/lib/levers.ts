@@ -1,14 +1,21 @@
 // Redesign levers. Each lever edits the product data, so the LCA is recalculated for
-// real rather than estimated. Noticeability scores (0–3) are placeholders until the
-// JND research corpus is wired in (docs/ROADMAP.md, step 3).
+// real rather than estimated. Noticeability scores (0–3) are "assumed" until a research
+// citation is saved (roadmap step 3). Apparel levers are guarded so they only apply to
+// apparel; GENERIC_LEVERS work for every category. Footwear levers: footwearLevers.ts.
 
 import { GRID } from "../data/factors";
-import type { Lever, MaterialKey, Product } from "./types";
+import { FOOTWEAR_CONFLICTS, FOOTWEAR_VARIANTS } from "./footwearLevers";
+import { type ApparelProduct, isApparel, type Lever, type MaterialKey, type Product } from "./types";
 
-const clone = (p: Product): Product => structuredClone(p);
-const has = (p: Product, m: MaterialKey) => p.materials.some((l) => l.material === m && l.percent > 0);
+const clone = (p: ApparelProduct): ApparelProduct => structuredClone(p);
+const has = (p: ApparelProduct, m: MaterialKey) => p.materials.some((l) => l.material === m && l.percent > 0);
 
-function swap(p: Product, from: MaterialKey, to: MaterialKey): Product {
+/** Wrap an apparel-only lever so it never applies to (or changes) another category. */
+function apparel(l: Omit<Lever, "applies" | "apply"> & { applies: (p: ApparelProduct) => boolean; apply: (p: ApparelProduct) => ApparelProduct }): Lever {
+  return { ...l, applies: (p: Product) => isApparel(p) && l.applies(p), apply: (p: Product) => (isApparel(p) ? l.apply(p) : p) };
+}
+
+function swap(p: ApparelProduct, from: MaterialKey, to: MaterialKey): ApparelProduct {
   const q = clone(p);
   q.materials = q.materials.map((l) => (l.material === from ? { ...l, material: to } : l));
   return q;
@@ -21,7 +28,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 /** Swap `sharePct`% of the conventional cotton to organic. */
 function organicCotton(sharePct: number): Lever {
   const full = sharePct >= 100;
-  return {
+  return apparel({
     id: full ? "organic-cotton" : `organic-cotton@${sharePct}`,
     name: full ? "Switch to organic cotton" : `Switch ${sharePct}% of the cotton to organic`,
     note: "Same hand feel. Cuts water, pesticides and fertiliser runoff.",
@@ -36,13 +43,13 @@ function organicCotton(sharePct: number): Lever {
       q.materials.push({ material: "ocotton", percent: moved });
       return q;
     },
-  };
+  });
 }
 
 /** Replace `sharePct`% of the cotton with recycled cotton. Shorter fibres: fewer wears. */
 function recycledCottonBlend(sharePct: number): Lever {
   const dflt = sharePct === 30;
-  return {
+  return apparel({
     id: dflt ? "recycled-cotton-blend" : `recycled-cotton-blend@${sharePct}`,
     name: `Blend in ${sharePct}% recycled cotton`,
     note: "Shorter fibres: slightly rougher and pills sooner, so fewer wears.",
@@ -57,13 +64,13 @@ function recycledCottonBlend(sharePct: number): Lever {
       q.expectedWears = Math.round(q.expectedWears * (1 - 0.08 * sharePct / 30));
       return q;
     },
-  };
+  });
 }
 
 /** Cut the elastane share by `cutPct`%, moving it to the main fibre. */
 function reduceElastane(cutPct: number): Lever {
   const dflt = cutPct === 50;
-  return {
+  return apparel({
     id: dflt ? "halve-elastane" : `halve-elastane@${cutPct}`,
     name: dflt ? "Halve the elastane" : `Cut the elastane by ${cutPct}%`,
     note: "Less stretch recovery. Noticeable in fitted styles, minor in tees.",
@@ -78,20 +85,20 @@ function reduceElastane(cutPct: number): Lever {
       q.materials[j] = { ...q.materials[j], percent: q.materials[j].percent + moved };
       return q;
     },
-  };
+  });
 }
 
 /** Denser knit and reinforced seams: +`extraPct`% wears, +0.2 × extraPct % weight. */
 function durability(extraPct: number): Lever {
   const dflt = extraPct === 40;
-  return {
+  return apparel({
     id: dflt ? "durability" : `durability@${extraPct}`,
     name: dflt ? "Durability upgrade" : `Durability upgrade (+${extraPct}% wears)`,
     note: `Denser knit and reinforced seams: +${extraPct}% wears, +${r2(0.2 * extraPct)}% weight.`,
     pricePct: r2(extraPct / 4), sacrifice: {}, benefit: { longevity: r2(Math.min(3, extraPct / 20)) },
     applies: () => true,
     apply: (p) => ({ ...clone(p), expectedWears: Math.round(p.expectedWears * (1 + extraPct / 100)), weightKg: p.weightKg * (1 + 0.002 * extraPct) }),
-  };
+  });
 }
 
 export interface VariantSpec {
@@ -105,6 +112,7 @@ export interface VariantSpec {
 
 /** Levers the critic may re-propose at a different amount (roadmap step 4). */
 export const VARIANTS: VariantSpec[] = [
+  ...FOOTWEAR_VARIANTS,
   { baseId: "organic-cotton", param: "share of cotton switched to organic", unit: "%", min: 10, max: 100, build: organicCotton },
   { baseId: "recycled-cotton-blend", param: "recycled cotton share", unit: "%", min: 5, max: 60, build: recycledCottonBlend },
   { baseId: "halve-elastane", param: "cut in elastane share", unit: "%", min: 10, max: 100, build: reduceElastane },
@@ -124,70 +132,74 @@ export const baseLeverId = (id: string) => id.split("@")[0];
 export const LEVERS: Lever[] = [
   organicCotton(100),
   recycledCottonBlend(30),
-  {
+  apparel({
     id: "recycled-polyester", name: "Recycled polyester",
     note: "Visually identical to virgin polyester.",
     pricePct: 3, sacrifice: {}, benefit: {},
     applies: (p) => has(p, "poly"), apply: (p) => swap(p, "poly", "rpet"),
-  },
-  {
+  }),
+  apparel({
     id: "recycled-nylon", name: "Recycled nylon",
     note: "Performance matches virgin nylon.",
     pricePct: 5, sacrifice: {}, benefit: {},
     applies: (p) => has(p, "nylon"), apply: (p) => swap(p, "nylon", "rnylon"),
-  },
-  {
+  }),
+  apparel({
     id: "lyocell", name: "Viscose → lyocell",
     note: "Closed-loop solvent process; slightly smoother drape.",
     pricePct: 6, sacrifice: {}, benefit: { feel: 1 },
     applies: (p) => has(p, "visc"), apply: (p) => swap(p, "visc", "lyo"),
-  },
+  }),
   reduceElastane(50),
-  {
+  apparel({
     id: "low-impact-dye", name: "Low-impact dyeing",
     note: "Brights can read a touch less saturated.",
     pricePct: 2, sacrifice: { look: 0.5 }, benefit: {},
     applies: (p) => p.dye === "conv", apply: (p) => ({ ...clone(p), dye: "low" }),
-  },
-  {
+  }),
+  apparel({
     id: "undyed", name: "Undyed natural colourway",
     note: "Biggest dye saving, but removes the colour range.",
     pricePct: -2, sacrifice: { look: 2.5 }, benefit: {},
     applies: (p) => p.dye !== "none", apply: (p) => ({ ...clone(p), dye: "none" }),
-  },
+  }),
   {
     id: "sea-freight", name: "Air freight → sea freight",
     note: "Adds 3–5 weeks lead time (a business cost, invisible to the customer).",
     pricePct: -2, sacrifice: {}, benefit: {},
     applies: (p) => p.transport.some((l) => l.mode === "air"),
-    apply: (p) => ({ ...clone(p), transport: p.transport.map((l) => (l.mode === "air" ? { mode: "sea", km: l.km * 1.2 } : l)) }),
+    apply: (p) => ({ ...structuredClone(p), transport: p.transport.map((l) => (l.mode === "air" ? { mode: "sea" as const, km: l.km * 1.2 } : l)) }),
   },
-  {
+  apparel({
     id: "paper-mailer", name: "Recycled paper mailer",
     note: "Plastic-free unboxing is a small visible plus.",
     pricePct: 0.5, sacrifice: {}, benefit: { feel: 0.5 },
     applies: (p) => p.packaging === "poly", apply: (p) => ({ ...clone(p), packaging: "paper" }),
-  },
+  }),
   durability(40),
-  {
+  apparel({
     id: "care-label", name: "Cold wash + line dry care label",
     note: "Use phase only drops if customers follow it; clothes also last longer.",
     pricePct: 0, sacrifice: { convenience: 1 }, benefit: { longevity: 0.5 },
     applies: (p) => p.washTempC > 30 || p.tumbleDry,
     apply: (p) => ({ ...clone(p), washTempC: 30, tumbleDry: false }),
-  },
+  }),
   {
-    id: "nearshore-portugal", name: "Move cut-and-sew to Portugal",
+    id: "nearshore-portugal", name: "Move production to Portugal",
     note: "Cleaner grid and shorter route, much higher labour cost.",
     pricePct: 15, sacrifice: {}, benefit: {},
     applies: (p) => p.factoryCountry !== "Portugal" && (GRID[p.factoryCountry]?.kgPerKwh ?? 0) > 0.3,
-    apply: (p) => ({ ...clone(p), factoryCountry: "Portugal", transport: [{ mode: "truck", km: 2200 }] }),
+    apply: (p) => ({ ...structuredClone(p), factoryCountry: "Portugal", transport: [{ mode: "truck" as const, km: 2200 }] }),
   },
 ];
+
+/** Levers that apply to any product category. */
+export const GENERIC_LEVERS: Lever[] = LEVERS.filter((l) => l.id === "sea-freight" || l.id === "nearshore-portugal");
 
 /** Pairs that cannot be combined in one redesign. */
 export const CONFLICTS: [string, string][] = [
   ["low-impact-dye", "undyed"],
+  ...FOOTWEAR_CONFLICTS,
 ];
 
 /** Two levers conflict if they are variants of the same base, or their bases are listed in CONFLICTS. */

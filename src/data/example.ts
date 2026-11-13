@@ -1,7 +1,7 @@
-import type { Product } from "../lib/types";
+import type { ApparelProduct } from "../lib/types";
 
 /** Example product used to prefill the form and as the test fixture. Not a real brand's data. */
-export const EXAMPLE_TEE: Product = {
+export const EXAMPLE_TEE: ApparelProduct = {
   name: "Classic crew tee (example)",
   weightKg: 0.18,
   retailPrice: 38,

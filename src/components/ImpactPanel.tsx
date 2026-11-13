@@ -1,6 +1,7 @@
 import { EF_CATEGORIES, EF_GROUPS, EF_SOURCE } from "../data/ef";
-import { isPlaceholder, STAGES } from "../data/factors";
-import { hotspots, singleScore, weightedScores } from "../lib/lca";
+import { isPlaceholder } from "../data/factors";
+import { categoryOf } from "../lib/categories";
+import { hotspots, singleScore, stagesOf, weightedScores } from "../lib/lca";
 import { citation, efQuality, usedSources } from "../lib/sources";
 import type { LcaResult, Product } from "../lib/types";
 import { sci, STAGE_COLORS } from "./format";
@@ -9,6 +10,8 @@ const BASIS_LABEL = { direct: "from factors", converted: "converted (placeholder
 
 export function ImpactPanel({ product, result }: { product: Product; result: LcaResult }) {
   const hs = hotspots(result);
+  const STAGES = stagesOf(product);
+  const cat = categoryOf(product);
   const used = usedSources(product);
   const quality = efQuality(product);
   const weighted = weightedScores(result.perWear);
@@ -22,13 +25,13 @@ export function ImpactPanel({ product, result }: { product: Product; result: Lca
       <section className="panel sec" aria-labelledby="h-lca">
         <h2 id="h-lca">Life cycle impact</h2>
         <p className="lede">
-          {product.name}, {Math.round(product.weightKg * 1000)} g, cradle-to-grave over {result.wears} wears. Functional unit: one wear.
+          {product.name} ({cat.name.toLowerCase()}, one {cat.unit}, {Math.round(cat.massKg(product) * 1000)} g), cradle-to-grave over {result.wears} wears. Functional unit: one wear.
           {product.inputMode === "known" && " Climate is calibrated to your number; other categories are modelled."}
         </p>
         <div className="kpis">
-          <div className="kpi"><b>{result.total.cc.toFixed(2)}</b><span>kg CO₂e per unit</span></div>
+          <div className="kpi"><b>{result.total.cc.toFixed(2)}</b><span>kg CO₂e per {cat.unit}</span></div>
           <div className="kpi"><b>{(result.perWear.cc * 1000).toFixed(0)} g</b><span>CO₂e per wear</span></div>
-          <div className="kpi"><b>{Math.round(result.inventory.total.water)} L</b><span>blue water per unit</span></div>
+          <div className="kpi"><b>{Math.round(result.inventory.total.water)} L</b><span>blue water per {cat.unit}</span></div>
           <div className="kpi" title={`${EF_SOURCE.source}. Sum over 16 categories of impact × normalisation × weight.`}>
             <b>{(score * 1e6).toFixed(1)} µPt</b><span>EF single score per wear</span>
           </div>
@@ -132,7 +135,7 @@ export function ImpactPanel({ product, result }: { product: Product; result: Lca
             return (
               <li key={c.key}>
                 <span className="pct">{(h.share * 100).toFixed(0)}%</span>
-                <span><b>{c.name}:</b> {STAGES.find((s) => s.key === h.stage)!.name}</span>
+                <span><b>{c.name}:</b> {STAGES.find((s) => s.key === h.stage)?.name ?? h.stage}</span>
               </li>
             );
           })}

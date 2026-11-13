@@ -26,7 +26,7 @@ export const PERSONAS: Persona[] = [
     quote: "I buy fewer things. Each one has to last years and still look good." },
   // Mainstream
   { id: "main-basics", name: "Basics loyalist", kind: "customer", segmentId: "main", priorities: ["quality", "feel", "price"],
-    quote: "I rebuy the same tee every year. If it feels different, I notice." },
+    quote: "I rebuy the same one every year. If it feels different, I notice." },
   { id: "main-parent", name: "Busy parent", kind: "customer", segmentId: "main", priorities: ["convenience", "price", "longevity"],
     quote: "Everything goes in one wash, hot, and into the dryer. I don't read care labels." },
   { id: "main-style", name: "Trend follower", kind: "customer", segmentId: "main", priorities: ["look", "price", "feel"],

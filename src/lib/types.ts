@@ -13,44 +13,74 @@ export type CategoryKey =
   | "euf" | "eum" | "eut" | "ecof" | "lu" | "wu" | "ruf" | "rumm";
 export type Impacts = Record<CategoryKey, number>;
 
-export type StageKey = "mat" | "dye" | "make" | "trans" | "pack" | "use" | "eol";
+/** Life cycle stage id. Each product category defines its own stages (src/lib/categories). */
+export type StageKey = string;
+export type ProductCategory = "apparel" | "footwear";
 
 export type MaterialKey =
   | "cotton" | "ocotton" | "rcotton" | "poly" | "rpet" | "nylon" | "rnylon"
-  | "elast" | "visc" | "lyo" | "linen" | "hemp" | "wool";
+  | "elast" | "visc" | "lyo" | "linen" | "hemp" | "wool"
+  // footwear uppers
+  | "leather" | "pu";
+/** Footwear sole and midsole compounds. */
+export type SoleKey = "srubber" | "nrubber" | "rrubber" | "eva" | "beva" | "tpu";
 export type DyeKey = "conv" | "low" | "none";
-export type PackKey = "poly" | "paper" | "none";
+export type PackKey = "poly" | "paper" | "box" | "rbox" | "none";
+export type AdhesiveKey = "solvent" | "water";
 export type TransportMode = "sea" | "truck" | "rail" | "air";
 export type WashTemp = 30 | 40 | 60;
 
 export interface MaterialLine { material: MaterialKey; percent: number }
+export interface SoleLine { material: SoleKey; percent: number }
 export interface TransportLeg { mode: TransportMode; km: number }
 
-/** Everything a product manager enters about one existing product. */
-export interface Product {
+/** Inputs every product category shares. */
+export interface BaseProduct {
   name: string;
-  weightKg: number;
   retailPrice: number;
   /** "calc" = model everything; "known" = calibrate climate to knownCo2e. */
   inputMode: "calc" | "known";
   knownCo2e?: number;
-  materials: MaterialLine[];
-  dye: DyeKey;
   factoryCountry: string;
-  cutSewKwh: number;
-  /** 0–0.9, share of fabric lost in cutting */
-  cuttingWaste: number;
   packaging: PackKey;
   transport: TransportLeg[];
+  /** Functional unit is one wear (one day worn). */
   expectedWears: number;
-  wearsPerWash: number;
-  washTempC: WashTemp;
-  tumbleDry: boolean;
   useCountry: string;
   /** 0–1 shares; remainder is reuse/recycling */
   eolLandfill: number;
   eolIncineration: number;
 }
+
+/** A garment. `category` may be missing on designs saved before roadmap step 7. */
+export interface ApparelProduct extends BaseProduct {
+  category?: "apparel";
+  weightKg: number;
+  materials: MaterialLine[];
+  dye: DyeKey;
+  cutSewKwh: number;
+  /** 0–0.9, share of fabric lost in cutting */
+  cuttingWaste: number;
+  wearsPerWash: number;
+  washTempC: WashTemp;
+  tumbleDry: boolean;
+}
+
+/** A pair of shoes. */
+export interface FootwearProduct extends BaseProduct {
+  category: "footwear";
+  upper: { materials: MaterialLine[]; weightKg: number; /** 0–0.9 */ cuttingWaste: number };
+  sole: { materials: SoleLine[]; weightKg: number };
+  /** Cutting, stitching, lasting, sole moulding, cementing, per pair. */
+  assemblyKwh: number;
+  adhesive: { type: AdhesiveKey; kg: number };
+}
+
+/** Everything a product manager enters about one existing product. */
+export type Product = ApparelProduct | FootwearProduct;
+
+export const isFootwear = (p: Product): p is FootwearProduct => p.category === "footwear";
+export const isApparel = (p: Product): p is ApparelProduct => p.category === undefined || p.category === "apparel";
 
 export interface LcaResult {
   /** EF 3.1 categories */

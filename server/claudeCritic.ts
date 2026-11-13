@@ -90,7 +90,7 @@ export const claudeCritic: Critic = async (req) => {
 
   const user = {
     round: req.round,
-    product: { name: req.product.name, retailPrice: req.product.retailPrice, materials: req.product.materials, dye: req.product.dye, expectedWears: req.product.expectedWears },
+    product: req.product,
     segment: { name: req.segment.name, weights: req.segment.weights },
     personas: req.personas.map((p) => ({ name: p.name, kind: p.kind, priorities: p.priorities, quote: p.quote })),
     parameterisedLevers: req.variants,

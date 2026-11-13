@@ -40,9 +40,9 @@ export async function renderReportPdf(r: DesignReport) {
 
   h2("Inputs");
   const p = r.product;
-  text(`${p.name}: ${Math.round(p.weightKg * 1000)} g, $${p.retailPrice}, made in ${p.factoryCountry}, used in ${p.useCountry}.`);
-  text(`Materials: ${p.materials.map((m) => `${m.percent}% ${m.material}`).join(", ")}. Dye: ${p.dye}. Packaging: ${p.packaging}. Cutting waste ${Math.round(p.cuttingWaste * 100)}%.`);
-  text(`Transport: ${p.transport.map((l) => `${l.km} km ${l.mode}`).join(", ")}. ${p.expectedWears} wears, ${p.wearsPerWash} per wash at ${p.washTempC} C${p.tumbleDry ? ", tumble dried" : ""}. End of life: ${Math.round(p.eolLandfill * 100)}% landfill, ${Math.round(p.eolIncineration * 100)}% incinerated.`);
+  text(`Category: ${r.category}.`);
+  for (const line of r.inputs) text(line.replace(/°/g, " "));
+  text(`Packaging: ${p.packaging}. Transport: ${p.transport.map((l) => `${l.km} km ${l.mode}`).join(", ")}. End of life: ${Math.round(p.eolLandfill * 100)}% landfill, ${Math.round(p.eolIncineration * 100)}% incinerated.`);
   text(`Settings: price JND ${r.settings.priceJnd}%, eco claim threshold ${r.settings.claimThreshold}%, impact measure ${r.settings.impactMetric ?? "ef-single"}.`);
 
   h2("Life cycle impact (functional unit: one wear)");

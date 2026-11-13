@@ -4,7 +4,7 @@ import { SEGMENTS } from "../data/segments";
 import { applyCitations, type CitationStore } from "../lib/citations";
 import { ideaToLever } from "../lib/edits";
 import { calculateLca, singleScore } from "../lib/lca";
-import { LEVERS } from "../lib/levers";
+import { leversFor } from "../lib/categories";
 import { recommend } from "../lib/recommend";
 import type { DesignReport } from "../lib/report";
 import type { Product, PvSettings } from "../lib/types";
@@ -29,7 +29,7 @@ function evaluate(d: SavedDesign, citations: CitationStore) {
   const seg = SEGMENTS.find((s) => s.id === d.segmentId) ?? SEGMENTS[0];
   const ai = (d.aiIdeas ?? []).map((i) => ideaToLever(i, d.product)).flatMap((c) => (c.ok ? [c.lever] : []));
   const base = calculateLca(d.product);
-  const rec = recommend(d.product, seg.weights, d.settings, applyCitations([...LEVERS, ...ai], citations));
+  const rec = recommend(d.product, seg.weights, d.settings, applyCitations([...leversFor(d.product), ...ai], citations));
   return { seg, base, rec, after: rec?.result ?? base };
 }
 

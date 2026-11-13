@@ -43,12 +43,23 @@ const toItem = (d: SavedDesign): DesignListItem => ({
   productName: d.product.name, hasCritique: !!d.critiqueLog,
 });
 
+/** Minimal structural check for either product category. */
+export function isProductShape(p: unknown): p is Product {
+  const x = p as Record<string, unknown> | null;
+  if (!x || typeof x !== "object" || typeof x.name !== "string" || !Array.isArray(x.transport)) return false;
+  if (x.category === "footwear") {
+    const u = x.upper as { materials?: unknown } | undefined, s = x.sole as { materials?: unknown } | undefined;
+    return Array.isArray(u?.materials) && Array.isArray(s?.materials) && typeof x.assemblyKwh === "number";
+  }
+  return (x.category === undefined || x.category === "apparel") && Array.isArray(x.materials) && typeof x.weightKg === "number";
+}
+
 /** Reject obviously malformed input before it reaches storage. */
 export function checkDesignInput(x: unknown): string | null {
   const d = x as Partial<DesignInput>;
   if (!d || typeof d !== "object") return "Expected a design.";
   if (typeof d.name !== "string" || !d.name.trim() || d.name.length > 120) return "Name must be 1–120 characters.";
-  if (!d.product || !Array.isArray(d.product.materials) || typeof d.product.weightKg !== "number") return "Missing product.";
+  if (!isProductShape(d.product)) return "Missing product.";
   if (typeof d.segmentId !== "string" || !d.settings || typeof d.settings.priceJnd !== "number") return "Missing segment or settings.";
   if (!d.summary || typeof d.summary.singleScore_uPt !== "number") return "Missing summary.";
   if (d.aiIdeas != null && !Array.isArray(d.aiIdeas)) return "aiIdeas must be a list.";

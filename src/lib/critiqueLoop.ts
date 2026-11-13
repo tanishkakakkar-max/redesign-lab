@@ -12,7 +12,8 @@
 // The critic is injected so the loop is testable without the network.
 
 import type { Persona } from "../data/personas";
-import { buildVariant, LEVERS, VARIANTS } from "./levers";
+import { leversFor } from "./categories";
+import { buildVariant, VARIANTS } from "./levers";
 import { recommend } from "./recommend";
 import type { Citation } from "./retrieval";
 import type { Lever, PerceptionDim, Product, PvSettings, Recommendation, Segment } from "./types";
@@ -124,7 +125,7 @@ export async function runCritiqueLoop(opts: {
 }): Promise<LoopResult> {
   const max = opts.maxRounds ?? 6;
   const personas = opts.personas ?? [];
-  let levers = opts.levers ?? LEVERS;
+  let levers = opts.levers ?? leversFor(opts.product);
   const vetoed = new Set<string>();
   const rounds: RoundLog[] = [];
   let streak = 0;
@@ -138,7 +139,8 @@ export async function runCritiqueLoop(opts: {
     const bundle = rec.levers.map((l) => ({ id: l.id, name: l.name, note: l.note, pricePct: l.pricePct, sacrifice: l.sacrifice, benefit: l.benefit }));
     const critique = await opts.critic({
       round, product: opts.product, segment: opts.segment, settings: opts.settings, personas, bundle,
-      variants: VARIANTS.map((v) => ({ baseLeverId: v.baseId, param: v.param, unit: v.unit, min: v.min, max: v.max })),
+      // Only variants of levers that apply to this product's category.
+      variants: VARIANTS.filter((v) => v.build(v.min).applies(opts.product)).map((v) => ({ baseLeverId: v.baseId, param: v.param, unit: v.unit, min: v.min, max: v.max })),
       vetoed: [...vetoed],
       impactCut: rec.impactCut, pricePct: rec.pricePct, perceivedValue: rec.score.value, equation,
     });

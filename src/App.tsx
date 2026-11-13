@@ -13,7 +13,7 @@ import { applyCitations, applyThresholdCitations, type CitationStore, citationLa
 import { ideaToLever } from "./lib/edits";
 import { calculateLca, singleScore } from "./lib/lca";
 import { buildReport } from "./lib/report";
-import { LEVERS } from "./lib/levers";
+import { leversFor } from "./lib/categories";
 import { evaluateLevers, recommend } from "./lib/recommend";
 import type { ImpactMetric, Product, PvSettings } from "./lib/types";
 
@@ -40,7 +40,7 @@ export default function App() {
     () => brainstorm.ideas.map((i) => ideaToLever(i, product)).flatMap((c) => (c.ok ? [c.lever] : [])),
     [brainstorm.ideas, product],
   );
-  const levers = useMemo(() => applyCitations([...LEVERS, ...aiLevers], citations), [citations, aiLevers]);
+  const levers = useMemo(() => applyCitations([...leversFor(product), ...aiLevers], citations), [citations, aiLevers, product]);
   const settings = useMemo(() => applyThresholdCitations(rawSettings, citations), [rawSettings, citations]);
 
   const computed = useMemo(() => {

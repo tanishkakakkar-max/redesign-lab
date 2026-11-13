@@ -11,7 +11,7 @@
 // the modelled processing burden at India's grid (4.14 kWh/kg × 0.705 = 2.92 kg CO₂e, 29.2 MJ,
 // 8.3 L) was subtracted, with a floor of 30% of the old value. They remain placeholders.
 
-import type { DyeKey, Inventory, InventoryKey, MaterialKey, PackKey, StageKey, TransportMode } from "../lib/types";
+import type { AdhesiveKey, DyeKey, Inventory, InventoryKey, MaterialKey, PackKey, SoleKey, TransportMode } from "../lib/types";
 
 export const PLACEHOLDER = "placeholder";
 
@@ -39,7 +39,8 @@ export const INDICATORS: { key: InventoryKey; name: string; unit: string; decima
   { key: "fossil", name: "Fossil resources", unit: "MJ", decimals: 0 },
 ];
 
-export const STAGES: { key: StageKey; name: string }[] = [
+/** Apparel life cycle stages. Other categories define theirs in src/lib/categories. */
+export const APPAREL_STAGES: { key: string; name: string }[] = [
   { key: "mat", name: "Fibre & fabric" },
   { key: "dye", name: "Dyeing & finishing" },
   { key: "make", name: "Cut & sew" },
@@ -61,7 +62,14 @@ const TE_2014_URL = "https://global-standards.org/news/new-lca-from-te-organic-c
 
 const ALL_BUT = (...k: InventoryKey[]) => (["co2", "water", "land", "eutro", "tox", "fossil"] as InventoryKey[]).filter((c) => !k.includes(c));
 
-export interface MaterialFactor extends Inventory, SourceRef { name: string; natural: boolean }
+export interface MaterialFactor extends Inventory, SourceRef {
+  name: string;
+  natural: boolean;
+  /** False for non-spun materials (leather, coated synthetics): no spinning/knitting electricity. */
+  spun?: boolean;
+  /** Where the material can be picked in the form. */
+  use?: "apparel" | "footwear" | "both";
+}
 
 /** Per kg of fibre, cradle-to-fibre-gate. */
 export const MATERIALS: Record<MaterialKey, MaterialFactor> = {
@@ -94,6 +102,15 @@ export const MATERIALS: Record<MaterialKey, MaterialFactor> = {
   lyo:   { name: "Lyocell", natural: true, co2: 2.58, water: 142, land: 2.5, eutro: 5,  tox: 2, fossil: 20.8, ...placeholder() },
   linen: { name: "Linen",   natural: true, co2: 2.08, water: 292, land: 7,   eutro: 12, tox: 3, fossil: 12.0, ...placeholder() },
   hemp:  { name: "Hemp",    natural: true, co2: 1.58, water: 242, land: 4,   eutro: 8,  tox: 2, fossil: 10.5, ...placeholder() },
+  leather: {
+    name: "Leather (bovine, chrome-tanned)", natural: true, spun: false, use: "footwear",
+    co2: 17, water: 1700, land: 40, eutro: 30, tox: 25, fossil: 60,
+    ...placeholder("Published leather footprints range several-fold with the hide allocation method (by-product vs economic)."),
+  },
+  pu: {
+    name: "Synthetic leather (PU-coated)", natural: false, spun: false, use: "footwear",
+    co2: 6.0, water: 90, land: 0.1, eutro: 4, tox: 9, fossil: 100, ...placeholder(),
+  },
   wool: {
     name: "Wool", natural: true,
     co2: 37.7, water: 492, land: 120, eutro: 60, tox: 4, fossil: 30.8,
@@ -102,6 +119,28 @@ export const MATERIALS: Record<MaterialKey, MaterialFactor> = {
     placeholderFor: ALL_BUT("co2"),
     note: "Converted to clean fibre with an assumed 65% scouring yield (24.5 ÷ 0.65). Wool results swing 3× with the wool/meat allocation method (Wiedemann et al. 2016).",
   },
+};
+
+// ---------------------------------------------------------------------------------------------
+// Footwear: sole compounds and adhesives (roadmap step 7). All placeholders.
+// ---------------------------------------------------------------------------------------------
+
+export interface SoleFactor extends Inventory, SourceRef { name: string; natural: boolean }
+
+/** Per kg of moulded sole/midsole compound, cradle-to-gate. */
+export const SOLES: Record<SoleKey, SoleFactor> = {
+  srubber: { name: "Synthetic rubber (SBR)",       natural: false, co2: 3.5, water: 60,  land: 0.05, eutro: 2, tox: 6, fossil: 85, ...placeholder() },
+  nrubber: { name: "Natural rubber",               natural: true,  co2: 1.8, water: 300, land: 3.5,  eutro: 6, tox: 4, fossil: 25, ...placeholder() },
+  rrubber: { name: "Recycled rubber",              natural: false, co2: 0.9, water: 20,  land: 0.02, eutro: 1, tox: 3, fossil: 20, ...placeholder() },
+  eva:     { name: "EVA foam",                     natural: false, co2: 3.2, water: 50,  land: 0.05, eutro: 2, tox: 4, fossil: 80, ...placeholder() },
+  beva:    { name: "Bio-based EVA (sugarcane)",    natural: false, co2: 1.6, water: 250, land: 1.5,  eutro: 5, tox: 4, fossil: 35, ...placeholder("Bio-based content lowers fossil carbon; land and water rise with sugarcane farming.") },
+  tpu:     { name: "Thermoplastic polyurethane",   natural: false, co2: 6.0, water: 80,  land: 0.05, eutro: 3, tox: 6, fossil: 110, ...placeholder() },
+};
+
+/** Per kg of adhesive (including primers and solvents). */
+export const ADHESIVES: Record<AdhesiveKey, Inventory & SourceRef & { name: string }> = {
+  solvent: { name: "Solvent-based cement", co2: 5.0, water: 40, land: 0, eutro: 1, tox: 40, fossil: 90, ...placeholder("Solvent emissions drive toxicity and smog.") },
+  water:   { name: "Water-based adhesive", co2: 3.0, water: 60, land: 0, eutro: 1, tox: 8,  fossil: 55, ...placeholder() },
 };
 
 /** Per kg of fabric. No citable dye-house data found yet. */
@@ -177,6 +216,8 @@ export const TRANSPORT_PROXY: SourceRef & { fossilMjPerKgCo2: number; toxPerKgCo
 export const PACKAGING: Record<PackKey, Inventory & SourceRef & { name: string }> = {
   poly:  { name: "Virgin poly bag",       co2: 0.05, water: 0.3, land: 0,    eutro: 0.02, tox: 0.1,  fossil: 1.2, ...placeholder() },
   paper: { name: "Recycled paper mailer", co2: 0.04, water: 1.5, land: 0.03, eutro: 0.03, tox: 0.05, fossil: 0.5, ...placeholder() },
+  box:   { name: "Shoebox, virgin board + tissue", co2: 0.30, water: 6, land: 0.25, eutro: 0.15, tox: 0.1, fossil: 4.0, ...placeholder() },
+  rbox:  { name: "Shoebox, recycled board", co2: 0.16, water: 3, land: 0.05, eutro: 0.08, tox: 0.06, fossil: 2.2, ...placeholder() },
   none:  { name: "None",                  co2: 0,    water: 0,   land: 0,    eutro: 0,    tox: 0,    fossil: 0,   source: "n/a", year: null },
 };
 

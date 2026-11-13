@@ -18,7 +18,7 @@ import { DIMENSION_QUERIES, THRESHOLD_QUERIES } from "../src/lib/retrieval";
 import type { PerceptionDim } from "../src/lib/types";
 import { proposeWithClaude, type Target } from "./research/propose";
 import { brainstorm } from "./brainstorm";
-import { checkDesignInput, createStore, type DesignInput } from "./storage";
+import { checkDesignInput, createStore, type DesignInput, isProductShape } from "./storage";
 import type { Product } from "../src/lib/types";
 import { type CitationStore, type CitedValue, getIndex, getRetriever, isIndexedPage, loadCitations, loadIndex, saveCitations } from "./research/store";
 
@@ -67,7 +67,7 @@ app.delete("/api/designs/:id", async (req, res) => {
 
 app.post("/api/brainstorm", async (req, res) => {
   const { product, existing } = req.body as { product?: Product; existing?: { id: string; name: string }[] };
-  if (!product || !Array.isArray(product.materials)) { res.status(400).json({ error: "Expected a product." }); return; }
+  if (!isProductShape(product)) { res.status(400).json({ error: "Expected a product." }); return; }
   if (!hasKey) { res.status(503).json({ error: "Brainstorming needs ANTHROPIC_API_KEY in .env on the server." }); return; }
   try {
     res.json(await brainstorm(product, Array.isArray(existing) ? existing : []));

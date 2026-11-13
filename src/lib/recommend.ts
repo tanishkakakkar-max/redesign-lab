@@ -1,7 +1,8 @@
 // Evaluate each lever alone, then build a bundle greedily (best perceived value first).
 
 import { calculateLca, impactCut as cutOf } from "./lca";
-import { conflicts, LEVERS } from "./levers";
+import { leversFor } from "./categories";
+import { conflicts } from "./levers";
 import { scorePerceivedValue } from "./perceivedValue";
 import type { Lever, LeverEvaluation, PerceptionDim, Product, PvSettings, Recommendation, SegmentWeights } from "./types";
 
@@ -9,7 +10,7 @@ import type { Lever, LeverEvaluation, PerceptionDim, Product, PvSettings, Recomm
 export const JUSTIFY_OVER_JND_PV = 1.0;
 
 export function evaluateLevers(
-  product: Product, weights: SegmentWeights, settings: PvSettings, levers: Lever[] = LEVERS,
+  product: Product, weights: SegmentWeights, settings: PvSettings, levers: Lever[] = leversFor(product),
 ): LeverEvaluation[] {
   const base = calculateLca(product);
   return levers
@@ -34,7 +35,7 @@ function mergeDims(into: Partial<Record<PerceptionDim, number>>, add: Partial<Re
 }
 
 export function recommend(
-  product: Product, weights: SegmentWeights, settings: PvSettings, levers: Lever[] = LEVERS,
+  product: Product, weights: SegmentWeights, settings: PvSettings, levers: Lever[] = leversFor(product),
 ): Recommendation | null {
   const base = calculateLca(product);
   const ranked = evaluateLevers(product, weights, settings, levers);

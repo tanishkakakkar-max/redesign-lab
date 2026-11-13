@@ -3,7 +3,8 @@ import { personasFor } from "../data/personas";
 import {
   type CritiqueRequest, type CritiqueResponse, HOLD_ROUNDS, type LoopResult, loopLog, offlineCritic, type RoundLog, runCritiqueLoop,
 } from "../lib/critiqueLoop";
-import { buildVariant, LEVERS } from "../lib/levers";
+import { leversFor } from "../lib/categories";
+import { buildVariant } from "../lib/levers";
 import { equationText } from "../lib/perceivedValue";
 import type { LcaResult, Lever, Product, PvSettings, Segment } from "../lib/types";
 import { signed, signedPct } from "./format";
@@ -17,7 +18,7 @@ async function serverCritic(req: CritiqueRequest): Promise<CritiqueResponse & { 
 }
 
 function nameOf(id: string, levers: Lever[]): string {
-  const l = levers.find((x) => x.id === id) ?? LEVERS.find((x) => x.id === id);
+  const l = levers.find((x) => x.id === id) ;
   if (l) return l.name;
   const [base, amt] = id.split("@");
   return buildVariant(base, Number(amt))?.name ?? id;
@@ -40,7 +41,7 @@ export function CritiquePanel({ product, segment, settings, levers, onResult }: 
   const [error, setError] = useState("");
   const [maxRounds, setMaxRounds] = useState(6);
   const personas = personasFor(segment.id);
-  const pool = levers ?? LEVERS;
+  const pool = levers ?? leversFor(product);
 
   // Inputs changed: the old loop no longer describes this product.
   useEffect(() => { setRounds([]); setResult(null); setError(""); }, [product, segment, settings, levers]);

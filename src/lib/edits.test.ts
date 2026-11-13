@@ -1,6 +1,8 @@
 import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments";
 import { EXAMPLE_TEE } from "../data/example";
+import { EXAMPLE_SNEAKER } from "../data/exampleShoe";
 import { applyEdits, ideaToLever } from "./edits";
+import type { ApparelProduct, FootwearProduct } from "./types";
 import { calculateLca } from "./lca";
 import { evaluateLevers, recommend } from "./recommend";
 import { LEVERS } from "./levers";
@@ -19,7 +21,7 @@ describe("AI ideas as product edits", () => {
     expect(c.ok).toBe(true);
     if (!c.ok) return;
     expect(c.lever.id).toBe("ai:hemp-cotton-jersey");
-    const q = c.lever.apply(EXAMPLE_TEE);
+    const q = c.lever.apply(EXAMPLE_TEE) as ApparelProduct;
     expect(q.materials).toEqual([{ material: "cotton", percent: 76 }, { material: "elast", percent: 5 }, { material: "hemp", percent: 19 }]);
     expect(q.cuttingWaste).toBe(0.1);
     const ev = evaluateLevers(EXAMPLE_TEE, main.weights, DEFAULT_SETTINGS, [c.lever])[0];
@@ -31,7 +33,7 @@ describe("AI ideas as product edits", () => {
     const q = applyEdits(EXAMPLE_TEE, [
       { op: "swapMaterial", from: "cotton", to: "ocotton", sharePct: 70 },
       { op: "swapMaterial", from: "cotton", to: "rcotton", sharePct: 30 },
-    ]);
+    ]) as ApparelProduct;
     expect(q.materials.find((m) => m.material === "cotton")).toBeUndefined();
     expect(q.materials.find((m) => m.material === "ocotton")!.percent).toBeCloseTo(66.5, 9);
     expect(q.materials.find((m) => m.material === "rcotton")!.percent).toBeCloseTo(28.5, 9);
@@ -61,6 +63,22 @@ describe("AI ideas as product edits", () => {
     const c = ideaToLever(idea, EXAMPLE_TEE);
     expect(c.ok).toBe(false);
     if (!c.ok) expect(c.reason).toMatch(why);
+  });
+
+  it("only allows each category's own edit operations", () => {
+    expect(ideaToLever({ ...good, edits: [{ op: "setAdhesive", type: "water" }] }, EXAMPLE_TEE)).toMatchObject({ ok: false, reason: '"setAdhesive" does not apply to apparel' });
+    expect(ideaToLever({ ...good, edits: [{ op: "setDye", dye: "low" }] }, EXAMPLE_SNEAKER)).toMatchObject({ ok: false, reason: '"setDye" does not apply to footwear' });
+    const shoe = ideaToLever({
+      name: "Recycled sole + water-based glue", note: "", pricePct: 2, sacrifice: { quality: 0.5 }, benefit: {},
+      edits: [{ op: "swapSoleMaterial", from: "srubber", to: "rrubber", sharePct: 40 }, { op: "setAdhesive", type: "water" }, { op: "scaleAssemblyKwh", pct: -10 }],
+    }, EXAMPLE_SNEAKER);
+    expect(shoe.ok).toBe(true);
+    if (!shoe.ok) return;
+    const q = shoe.lever.apply(EXAMPLE_SNEAKER) as FootwearProduct;
+    expect(q.sole.materials.find((m) => m.material === "rrubber")!.percent).toBeCloseTo(22, 9);
+    expect(q.adhesive.type).toBe("water");
+    expect(q.assemblyKwh).toBeCloseTo(15.3, 9);
+    expect(shoe.lever.applies(EXAMPLE_TEE)).toBe(false);
   });
 
   it("AI levers can join a recommended bundle like any other lever", () => {

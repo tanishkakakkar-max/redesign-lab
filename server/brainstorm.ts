@@ -4,27 +4,42 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { EF_CATEGORIES } from "../src/data/ef";
-import { DYE, GRID, MATERIALS, PACKAGING, STAGES, TRANSPORT } from "../src/data/factors";
-import { EDIT_OPS, ideaToLever } from "../src/lib/edits";
-import { calculateLca, hotspots, weightedScores } from "../src/lib/lca";
+import { ADHESIVES, DYE, GRID, MATERIALS, PACKAGING, SOLES, TRANSPORT } from "../src/data/factors";
+import { categoryOf } from "../src/lib/categories";
+import { ideaToLever, OPS_BY_CATEGORY } from "../src/lib/edits";
+import { calculateLca, hotspots, stagesOf, weightedScores } from "../src/lib/lca";
 import type { Product } from "../src/lib/types";
 
-const SYSTEM = `You are a sustainable product designer brainstorming redesign levers for one specific product.
+/** One line of documentation per edit operation, shown to Claude for the product's category. */
+const OP_DOCS: Record<string, string> = {
+  setPackaging: '{"op":"setPackaging","packaging":PACKAGING}',
+  scaleWears: '{"op":"scaleWears","pct":-50..150}        change expected wears by pct %',
+  setFactoryCountry: '{"op":"setFactoryCountry","country":COUNTRY}',
+  replaceTransportMode: '{"op":"replaceTransportMode","from":MODE,"to":MODE}',
+  swapMaterial: '{"op":"swapMaterial","from":MATERIAL,"to":MATERIAL,"sharePct":1-100}   move that share of a material\'s ORIGINAL percentage to another (swaps of 70 and 30 from one material move all of it)',
+  setDye: '{"op":"setDye","dye":DYE}',
+  scaleWeight: '{"op":"scaleWeight","pct":-40..40}        change garment weight by pct %',
+  setCuttingWaste: '{"op":"setCuttingWaste","pct":0-60}       absolute cutting waste %',
+  scaleCutSewKwh: '{"op":"scaleCutSewKwh","pct":-80..100}',
+  setWashTemp: '{"op":"setWashTemp","tempC":30|40|60}',
+  setTumbleDry: '{"op":"setTumbleDry","value":true|false}',
+  setWearsPerWash: '{"op":"setWearsPerWash","value":1-10}',
+  swapUpperMaterial: '{"op":"swapUpperMaterial","from":MATERIAL,"to":MATERIAL,"sharePct":1-100}   same, on the shoe upper',
+  swapSoleMaterial: '{"op":"swapSoleMaterial","from":SOLE,"to":SOLE,"sharePct":1-100}   same, on the sole/midsole compound',
+  setAdhesive: '{"op":"setAdhesive","type":ADHESIVE}',
+  scaleAssemblyKwh: '{"op":"scaleAssemblyKwh","pct":-80..100}   assembly electricity per pair',
+  scaleUpperWeight: '{"op":"scaleUpperWeight","pct":-40..40}',
+  scaleSoleWeight: '{"op":"scaleSoleWeight","pct":-40..40}',
+};
+
+function systemPrompt(product: Product): string {
+  const cat = categoryOf(product);
+  const ops = OPS_BY_CATEGORY[cat.id].map((op) => `- ${OP_DOCS[op]}`).join("\n");
+  return `You are a sustainable product designer brainstorming redesign levers for one specific product (${cat.name.toLowerCase()}, one ${cat.unit}).
 You get the product data, its LCA hotspots, and the levers the tool already has. Propose NEW, product-specific ideas that target the hotspots and that a real brand could ship.
 
 Every idea MUST be expressed as edits to the product data, using only these operations:
-- {"op":"swapMaterial","from":MATERIAL,"to":MATERIAL,"sharePct":1-100}   move that share of an existing material's ORIGINAL percentage to another (two swaps of 70 and 30 from the same material move all of it)
-- {"op":"setDye","dye":DYE}
-- {"op":"setPackaging","packaging":PACKAGING}
-- {"op":"scaleWears","pct":-50..150}        change expected wears by pct %
-- {"op":"scaleWeight","pct":-40..40}        change garment weight by pct %
-- {"op":"setFactoryCountry","country":COUNTRY}
-- {"op":"replaceTransportMode","from":MODE,"to":MODE}
-- {"op":"setCuttingWaste","pct":0-60}       absolute cutting waste %
-- {"op":"scaleCutSewKwh","pct":-80..100}
-- {"op":"setWashTemp","tempC":30|40|60}
-- {"op":"setTumbleDry","value":true|false}
-- {"op":"setWearsPerWash","value":1-10}
+${ops}
 Do not estimate the environmental effect: the tool runs a real LCA on the edited product.
 
 For each idea also give the retail price change in % and how customers would perceive it, as 0–3 scores on these dimensions: price, quality, look, convenience, eco, longevity, feel ("sacrifice" = noticed and disliked, "benefit" = noticed and liked). Be honest about sacrifices.
@@ -35,6 +50,7 @@ Reply with ONLY JSON:
 {"ideas":[{"name":string,"note":string (≤ 25 words, what changes and the trade-off),"edits":[...],"pricePct":number,"sacrifice":{},"benefit":{},"rationale":string}],
  "unexpressible":[{"name":string,"why":string}]}
 Propose 4–6 ideas. Do not repeat the existing levers.`;
+}
 
 export interface BrainstormResult {
   accepted: unknown[];
@@ -50,13 +66,16 @@ export async function brainstorm(product: Product, existing: { id: string; name:
     product,
     hotspots: top.map((c) => {
       const h = hs.find((x) => x.category === c.key)!;
-      return { category: c.name, shareOfSingleScore: Number((w[c.key] / top.reduce((a, x) => a + w[x.key], 0)).toFixed(2)), biggestStage: STAGES.find((s) => s.key === h.stage)!.name, stageShare: Number(h.share.toFixed(2)) };
+      return { category: c.name, shareOfSingleScore: Number((w[c.key] / top.reduce((a, x) => a + w[x.key], 0)).toFixed(2)), biggestStage: stagesOf(product).find((s) => s.key === h.stage)?.name ?? h.stage, stageShare: Number(h.share.toFixed(2)) };
     }),
     existingLevers: existing.map((l) => l.name),
     allowed: {
-      ops: EDIT_OPS,
+      ops: OPS_BY_CATEGORY[categoryOf(product).id],
       materials: Object.fromEntries(Object.entries(MATERIALS).map(([k, m]) => [k, m.name])),
-      dyes: Object.keys(DYE), packaging: Object.keys(PACKAGING), countries: Object.keys(GRID), transportModes: Object.keys(TRANSPORT),
+      ...(categoryOf(product).id === "footwear"
+        ? { soles: Object.fromEntries(Object.entries(SOLES).map(([k, m]) => [k, m.name])), adhesives: Object.keys(ADHESIVES) }
+        : { dyes: Object.keys(DYE) }),
+      packaging: Object.keys(PACKAGING), countries: Object.keys(GRID), transportModes: Object.keys(TRANSPORT),
     },
   };
 
@@ -64,7 +83,7 @@ export async function brainstorm(product: Product, existing: { id: string; name:
   const msg = await client.messages.create({
     model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
     max_tokens: 3000,
-    system: SYSTEM,
+    system: systemPrompt(product),
     messages: [{ role: "user", content: JSON.stringify(context, null, 2) }],
   });
   const text = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
