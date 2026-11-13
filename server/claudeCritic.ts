@@ -4,6 +4,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Critic, CritiqueResponse, Objection } from "../src/lib/critiqueLoop";
 import type { PerceptionDim } from "../src/lib/types";
+import { citationMatches, DIMENSION_QUERIES, type Hit } from "../src/lib/retrieval";
+import { getRetriever } from "./research/store";
 
 const DIMS: PerceptionDim[] = ["price", "quality", "look", "convenience", "eco", "longevity", "feel"];
 
@@ -15,8 +17,23 @@ Rules:
 - Only object when you have a concrete, psychologically grounded reason. Do not invent objections to look thorough.
 - Express each objection as an adjustment ("delta") to that lever's perceived-sacrifice score on ONE dimension: ${DIMS.join(", ")}. Scale is 0–3. Typical deltas are 0.5 or 1. Use a negative delta if the current sacrifice score is overstated.
 - If no persona has a material objection, return verdict "holds" with an empty objections list.
+- If research passages are provided and one supports an objection, cite it as {"paper": exact title, "page": number}. Never cite a paper or page that is not in the passages.
 - Reply with ONLY a JSON object, no prose, matching:
-{"verdict":"holds"|"revise","summary":string,"objections":[{"persona":string,"leverId":string,"dimension":string,"delta":number,"reason":string}]}`;
+{"verdict":"holds"|"revise","summary":string,"objections":[{"persona":string,"leverId":string,"dimension":string,"delta":number,"reason":string,"citation"?:{"paper":string,"page":number}}]}`;
+
+/** Top research passages for each lever in the bundle, deduplicated. */
+function passagesFor(bundle: { name: string; note: string; sacrifice: object }[]): Hit[] {
+  const r = getRetriever();
+  if (!r) return [];
+  const seen = new Set<string>();
+  const out: Hit[] = [];
+  for (const l of bundle) {
+    const dims = Object.keys(l.sacrifice).filter((d) => d in DIMENSION_QUERIES);
+    const q = `${l.name} ${l.note} ${dims.map((d) => DIMENSION_QUERIES[d]).join(" ")} ${DIMENSION_QUERIES.price}`;
+    for (const h of r.search(q, 3)) if (!seen.has(h.chunk.id)) { seen.add(h.chunk.id); out.push(h); }
+  }
+  return out.slice(0, 10);
+}
 
 function extractJson(text: string): unknown {
   const start = text.indexOf("{");
@@ -25,12 +42,16 @@ function extractJson(text: string): unknown {
   return JSON.parse(text.slice(start, end + 1));
 }
 
-function validate(raw: unknown, leverIds: Set<string>): CritiqueResponse {
+export function validate(raw: unknown, leverIds: Set<string>, hits: Hit[] = []): CritiqueResponse {
   const r = raw as Partial<CritiqueResponse>;
   const objections: Objection[] = (Array.isArray(r.objections) ? r.objections : [])
     .filter((o): o is Objection =>
       !!o && leverIds.has(o.leverId) && DIMS.includes(o.dimension) && typeof o.delta === "number" && Number.isFinite(o.delta))
-    .map((o) => ({ ...o, delta: Math.max(-2, Math.min(2, o.delta)) }));
+    .map((o) => {
+      const c = o.citation;
+      const citation = c && typeof c.paper === "string" && Number.isInteger(c.page) && citationMatches(c, hits) ? { paper: c.paper, page: c.page } : undefined;
+      return { persona: String(o.persona), leverId: o.leverId, dimension: o.dimension, reason: String(o.reason ?? ""), delta: Math.max(-2, Math.min(2, o.delta)), ...(citation ? { citation } : {}) };
+    });
   const verdict = r.verdict === "holds" || objections.length === 0 ? "holds" : "revise";
   return { verdict, summary: String(r.summary ?? ""), objections };
 }
@@ -52,12 +73,17 @@ export const claudeCritic: Critic = async (req) => {
     equation: req.equation,
   };
 
+  const hits = passagesFor(req.bundle);
+  const research = hits.length
+    ? `\n\nResearch passages (cite only these):\n${hits.map((h) => `- ${h.chunk.title}, p. ${h.chunk.page}: ${h.chunk.text}`).join("\n")}`
+    : "";
+
   const msg = await client.messages.create({
     model,
     max_tokens: 1500,
     system: SYSTEM,
-    messages: [{ role: "user", content: `Critique round ${req.round}. Current state:\n${JSON.stringify(user, null, 2)}` }],
+    messages: [{ role: "user", content: `Critique round ${req.round}. Current state:\n${JSON.stringify(user, null, 2)}${research}` }],
   });
   const text = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-  return validate(extractJson(text), new Set(req.bundle.map((b) => b.id)));
+  return validate(extractJson(text), new Set(req.bundle.map((b) => b.id)), hits);
 };

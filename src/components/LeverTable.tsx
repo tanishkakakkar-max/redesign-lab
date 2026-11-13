@@ -1,4 +1,5 @@
-import type { LeverEvaluation } from "../lib/types";
+import { citationLabel } from "../lib/citations";
+import type { LeverEvaluation, PerceptionDim } from "../lib/types";
 import { signed, signedPct } from "./format";
 
 export function LeverTable({ evals }: { evals: LeverEvaluation[] }) {
@@ -9,7 +10,7 @@ export function LeverTable({ evals }: { evals: LeverEvaluation[] }) {
         <thead>
           <tr>
             <th>Lever</th><th className="r">Impact</th><th className="r">CO₂e / wear</th><th className="r">Price</th>
-            <th className="r">PB</th><th className="r">PS</th><th className="r">PV</th><th>Noticed?</th>
+            <th className="r">PB</th><th className="r">PS</th><th className="r">PV</th><th>Noticed?</th><th>Noticeability (source)</th>
           </tr>
         </thead>
         <tbody>
@@ -23,6 +24,20 @@ export function LeverTable({ evals }: { evals: LeverEvaluation[] }) {
               <td className="num">{x.score.sacrifice.toFixed(2)}</td>
               <td className={`num strong ${x.score.value > 0 ? "good" : "bad"}`}>{signed(x.score.value)}</td>
               <td>{x.aboveJnd ? <span className="chip warn">Above JND</span> : <span className="chip good">Below JND</span>}</td>
+              <td className="notice-cell">
+                {Object.keys(x.lever.sacrifice).length === 0 && !x.lever.citations ? (
+                  <span className="cite assumed" title="No sacrifice dimension scored. Assumed unnoticed.">none · assumed</span>
+                ) : (
+                  [...new Set([...Object.keys(x.lever.sacrifice), ...Object.keys(x.lever.citations ?? {})])].map((d) => {
+                    const c = x.lever.citations?.[d as PerceptionDim];
+                    return (
+                      <div key={d} className={`cite ${c ? "" : "assumed"}`} title={c?.quote ?? "No research citation yet"}>
+                        {d} {x.lever.sacrifice[d as PerceptionDim] ?? 0} · {citationLabel(c)}
+                      </div>
+                    );
+                  })
+                )}
+              </td>
             </tr>
           ))}
         </tbody>

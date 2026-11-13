@@ -25,10 +25,14 @@ src/lib/        PURE engine, no React, no fetch:
   perceivedValue.ts scorePerceivedValue -> PB, PS, PV with a formula string per term; equationText
   recommend.ts    evaluateLevers (each alone) + recommend (greedy bundle under price JND)
   critiqueLoop.ts runCritiqueLoop(critic injected) + offlineCritic + applyObjections
-  sources.ts      usedSources(product), placeholderCategories, citation: provenance for the UI
+  sources.ts      usedSources(product), placeholderCategories, efQuality: provenance for the UI
+  retrieval.ts    chunkPages + BM25 search over research/index.json; citationMatches
+  citations.ts    applyCitations / applyThresholdCitations: cited values replace assumed ones (never mutate)
   engine.test.ts  hand-calculated fixture + behaviour tests
 src/components/ React UI (ProductForm, ImpactPanel, LeverTable, RecommendationPanel, CritiquePanel)
-server/         Express API. index.ts (/api/health, /api/critique), claudeCritic.ts (Anthropic SDK)
+server/         Express API. index.ts (/api/health, /api/critique, /api/research/*), claudeCritic.ts (Anthropic SDK)
+  research/       indexer.ts (npm run research:index), store.ts (index + citations.json), propose.ts (cited value)
+research/       JND paper PDFs (gitignored) + citations.json (committed)
 ```
 
 ## Rules
@@ -37,13 +41,15 @@ server/         Express API. index.ts (/api/health, /api/critique), claudeCritic
 - Every PV term must carry a human-readable `formula` so the UI can show where the number came from.
 - Functional unit is **one wear**. Compare designs per wear, not per unit.
 - The Anthropic key lives only in `.env` on the server. Never import the SDK in `src/`.
-- Claude output is untrusted: validate it (`validate()` in claudeCritic.ts) before it touches scores.
+- Claude output is untrusted: validate it (`validate()` in claudeCritic.ts, `validateProposal()` in research/propose.ts)
+  before it touches scores. Citations must match a retrieved passage; quotes must appear in it.
 - When adding a factor or JND threshold, add its source in a comment (and later in the UI).
 - Run `npm test` and `npm run typecheck` before calling a change done.
 
 ## Current placeholders (replace in order, see docs/ROADMAP.md)
 1. Some factors in `src/data/factors.ts` are still `source: "placeholder"` (dye, packaging, laundry, most fibres'
    non-climate categories). Material factors are cradle-to-fibre-gate; spinning/knitting are modelled as electricity.
-2. Lever noticeability scores and segment weights are guesses; JND research is not wired in yet.
+2. Noticeability scores and thresholds are "assumed" until a citation is saved (Research evidence panel).
+   No papers are in research/ yet. Segment weights are still guesses.
 3. 14 of 16 EF categories are converted or proxied from 6 inventory indicators with placeholder constants
    (`CHAR` in ef.ts). Normalisation/weights are EF 3.0 values (EF 3.1 weights are the same).

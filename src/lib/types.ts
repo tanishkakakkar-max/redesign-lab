@@ -85,6 +85,8 @@ export interface Lever {
   apply: (p: Product) => Product;
   /** Optional citation for the noticeability scores (fill via JND research). */
   source?: string;
+  /** Research citations per noticeability dimension (roadmap step 3); dimensions without one are "assumed". */
+  citations?: Partial<Record<PerceptionDim, { paper: string; page: number; quote?: string; value?: number }>>;
 }
 
 export interface Term { label: string; value: number; formula: string }

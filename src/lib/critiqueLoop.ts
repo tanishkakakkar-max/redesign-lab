@@ -9,6 +9,7 @@
 
 import { LEVERS } from "./levers";
 import { recommend } from "./recommend";
+import type { Citation } from "./retrieval";
 import type { Lever, PerceptionDim, Product, PvSettings, Recommendation, Segment } from "./types";
 
 export interface Objection {
@@ -18,6 +19,8 @@ export interface Objection {
   /** Change to the lever's sacrifice score on that dimension (0–3 scale, can be negative). */
   delta: number;
   reason: string;
+  /** Research passage the objection rests on, if any (validated server-side against retrieved passages). */
+  citation?: Citation;
 }
 
 export interface CritiqueRequest {

@@ -55,7 +55,7 @@ function Body({ product, base, rec, segment, settings }: { product: Product; bas
       ))}
       <h3 className="mt">The equation</h3>
       <pre className="eq">{`PV = PB − PS   (segment: ${segment.name}, price JND ${settings.priceJnd}%)\n\n${equationText(rec.score)}`}</pre>
-      <p className="hint">Proxy categories scale with climate change, so they move together with it. Noticeability scores are placeholders until JND research is added.</p>
+      <p className="hint">Proxy categories scale with climate change, so they move together with it. Noticeability scores marked "assumed" have no research citation yet (see Research evidence).</p>
     </>
   );
 }

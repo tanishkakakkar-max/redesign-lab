@@ -1,6 +1,7 @@
 // Small API server. Holds the Anthropic key so it never reaches the browser.
 //   POST /api/critique  -> one round of persona critique for the current bundle
-//   GET  /api/health    -> { ok, claude: boolean }
+//   GET  /api/health    -> { ok, claude: boolean, research: { papers, chunks } }
+//   GET  /api/research/status | /search?q=&k= | /citations ; POST /api/research/citations | /propose
 // In production it also serves the built front end from /dist.
 
 import "dotenv/config";
@@ -9,14 +10,80 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { claudeCritic } from "./claudeCritic";
 import { offlineCritic, type CritiqueRequest } from "../src/lib/critiqueLoop";
+import { DIMENSION_QUERIES, THRESHOLD_QUERIES } from "../src/lib/retrieval";
+import type { PerceptionDim } from "../src/lib/types";
+import { proposeWithClaude, type Target } from "./research/propose";
+import { type CitationStore, type CitedValue, getIndex, getRetriever, isIndexedPage, loadCitations, loadIndex, saveCitations } from "./research/store";
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
 
 const hasKey = Boolean(process.env.ANTHROPIC_API_KEY);
+loadIndex();
+
+function researchStatus() {
+  const idx = getIndex();
+  return { papers: idx?.papers ?? [], chunks: idx?.chunks.length ?? 0, builtAt: idx?.builtAt ?? null };
+}
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, claude: hasKey });
+  const r = researchStatus();
+  res.json({ ok: true, claude: hasKey, research: { papers: r.papers.length, chunks: r.chunks } });
+});
+
+app.get("/api/research/status", (_req, res) => {
+  loadIndex(); // pick up a freshly built index without a restart
+  res.json(researchStatus());
+});
+
+app.get("/api/research/search", (req, res) => {
+  const q = String(req.query.q ?? "").slice(0, 500);
+  const k = Math.max(1, Math.min(10, Number(req.query.k) || 5));
+  const r = getRetriever();
+  res.json({ hits: r ? r.search(q, k) : [] });
+});
+
+app.get("/api/research/citations", (_req, res) => {
+  res.json(loadCitations());
+});
+
+/** Save (or clear, with citation: null) a citation. It must point at an indexed page. */
+app.post("/api/research/citations", (req, res) => {
+  const { target, citation } = req.body as { target?: { kind: string; leverId?: string; dim?: string; key?: string }; citation?: CitedValue | null };
+  if (!target) { res.status(400).json({ error: "Missing target." }); return; }
+  if (citation && (typeof citation.paper !== "string" || !Number.isInteger(citation.page) || !isIndexedPage(citation))) {
+    res.status(400).json({ error: "Citation must point at an indexed paper and page." }); return;
+  }
+  const store: CitationStore = loadCitations();
+  if (target.kind === "lever" && target.leverId && target.dim && target.dim in DIMENSION_QUERIES) {
+    const dim = target.dim as keyof typeof DIMENSION_QUERIES & PerceptionDim;
+    const forLever = (store.levers[target.leverId] ??= {});
+    if (citation) forLever[dim] = citation; else delete forLever[dim];
+  } else if (target.kind === "threshold" && (target.key === "priceJnd" || target.key === "claimThreshold")) {
+    if (citation) store.thresholds[target.key] = citation; else delete store.thresholds[target.key];
+  } else {
+    res.status(400).json({ error: "Unknown target." }); return;
+  }
+  saveCitations(store);
+  res.json(store);
+});
+
+/** Retrieve passages for a target and (with a key) ask Claude for a cited value. Nothing is saved. */
+app.post("/api/research/propose", async (req, res) => {
+  const t = req.body as Target;
+  const r = getRetriever();
+  if (!t || (t.kind !== "lever" && t.kind !== "threshold")) { res.status(400).json({ error: "Expected a lever or threshold target." }); return; }
+  const query = t.kind === "lever" ? `${t.leverName} ${t.leverNote} ${DIMENSION_QUERIES[t.dim] ?? ""}` : THRESHOLD_QUERIES[t.key];
+  const hits = r ? r.search(query, 6) : [];
+  if (!hits.length) { res.json({ hits, proposal: null, note: "No indexed research matches. Add PDFs to research/ and run npm run research:index." }); return; }
+  if (!hasKey) { res.json({ hits, proposal: null, note: "No API key: showing passages only." }); return; }
+  try {
+    const proposal = await proposeWithClaude(t, hits);
+    res.json({ hits, proposal, note: proposal ? "" : "Claude found no passage that directly supports a value." });
+  } catch (err) {
+    console.error("[propose] failed:", err);
+    res.json({ hits, proposal: null, note: "Claude call failed; showing passages only." });
+  }
 });
 
 app.post("/api/critique", async (req, res) => {

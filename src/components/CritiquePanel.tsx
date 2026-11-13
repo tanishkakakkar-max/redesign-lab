@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { type CritiqueRequest, type CritiqueResponse, type LoopResult, offlineCritic, type RoundLog, runCritiqueLoop } from "../lib/critiqueLoop";
 import { LEVERS } from "../lib/levers";
 import { equationText } from "../lib/perceivedValue";
-import type { LcaResult, Product, PvSettings, Segment } from "../lib/types";
+import type { LcaResult, Lever, Product, PvSettings, Segment } from "../lib/types";
 import { signed, signedPct } from "./format";
 
 type CriticSource = "claude" | "offline";
@@ -15,7 +15,7 @@ async function serverCritic(req: CritiqueRequest): Promise<CritiqueResponse & { 
 
 const nameOf = (id: string) => LEVERS.find((l) => l.id === id)?.name ?? id;
 
-export function CritiquePanel({ product, segment, settings }: { product: Product; segment: Segment; settings: PvSettings; base: LcaResult }) {
+export function CritiquePanel({ product, segment, settings, levers }: { product: Product; segment: Segment; settings: PvSettings; base: LcaResult; levers?: Lever[] }) {
   const [running, setRunning] = useState(false);
   const [rounds, setRounds] = useState<RoundLog[]>([]);
   const [result, setResult] = useState<LoopResult | null>(null);
@@ -24,7 +24,7 @@ export function CritiquePanel({ product, segment, settings }: { product: Product
   const [maxRounds, setMaxRounds] = useState(4);
 
   // Inputs changed: the old loop no longer describes this product.
-  useEffect(() => { setRounds([]); setResult(null); setError(""); }, [product, segment, settings]);
+  useEffect(() => { setRounds([]); setResult(null); setError(""); }, [product, segment, settings, levers]);
 
   async function run() {
     setRunning(true); setRounds([]); setResult(null); setError("");
@@ -42,7 +42,7 @@ export function CritiquePanel({ product, segment, settings }: { product: Product
     };
     try {
       const res = await runCritiqueLoop({
-        product, segment, settings, critic, maxRounds,
+        product, segment, settings, critic, maxRounds, levers,
         equationOf: (r) => equationText(r.score),
         onRound: (log) => setRounds((rs) => [...rs, log]),
       });
@@ -87,6 +87,7 @@ export function CritiquePanel({ product, segment, settings }: { product: Product
                     <li key={i}>
                       <b>{o.persona}</b> on <i>{nameOf(o.leverId)}</i>: {o.reason}{" "}
                       <span className="pct">{o.dimension} {o.delta > 0 ? "+" : ""}{o.delta}</span>
+                      {o.citation && <span className="cite"> ({o.citation.paper}, p. {o.citation.page})</span>}
                     </li>
                   ))}
                 </ul>

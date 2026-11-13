@@ -3,3 +3,7 @@ dist
 .env
 .DS_Store
 *.log
+
+# Research corpus: papers and their extracted text stay local
+research/*.pdf
+research/index.json
