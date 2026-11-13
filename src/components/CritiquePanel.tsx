@@ -30,7 +30,9 @@ function download(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function CritiquePanel({ product, segment, settings, levers }: { product: Product; segment: Segment; settings: PvSettings; base: LcaResult; levers?: Lever[] }) {
+export function CritiquePanel({ product, segment, settings, levers, onResult }: {
+  product: Product; segment: Segment; settings: PvSettings; base: LcaResult; levers?: Lever[]; onResult?: (log: ReturnType<typeof loopLog>) => void;
+}) {
   const [running, setRunning] = useState(false);
   const [rounds, setRounds] = useState<RoundLog[]>([]);
   const [result, setResult] = useState<LoopResult | null>(null);
@@ -65,6 +67,7 @@ export function CritiquePanel({ product, segment, settings, levers }: { product:
       });
       setResult(res);
       setSource(used);
+      onResult?.(loopLog(res, { product, segment, settings, personas, critic: used }));
     } catch (e) {
       setError((e as Error).message);
     } finally {

@@ -7,3 +7,4 @@ dist
 # Research corpus: papers and their extracted text stay local
 research/*.pdf
 research/index.json
+server/.data

@@ -1,6 +1,7 @@
 // Small API server. Holds the Anthropic key so it never reaches the browser.
 //   POST /api/critique  -> one round of persona critique for the current bundle
 //   GET  /api/health    -> { ok, claude: boolean, research: { papers, chunks } }
+//   GET/POST /api/designs, GET/DELETE /api/designs/:id -> saved designs (Supabase or local file)
 //   POST /api/brainstorm -> AI redesign ideas as validated product edits
 //   GET  /api/research/status | /search?q=&k= | /citations ; POST /api/research/citations | /propose
 // In production it also serves the built front end from /dist.
@@ -17,6 +18,7 @@ import { DIMENSION_QUERIES, THRESHOLD_QUERIES } from "../src/lib/retrieval";
 import type { PerceptionDim } from "../src/lib/types";
 import { proposeWithClaude, type Target } from "./research/propose";
 import { brainstorm } from "./brainstorm";
+import { checkDesignInput, createStore, type DesignInput } from "./storage";
 import type { Product } from "../src/lib/types";
 import { type CitationStore, type CitedValue, getIndex, getRetriever, isIndexedPage, loadCitations, loadIndex, saveCitations } from "./research/store";
 
@@ -33,7 +35,34 @@ function researchStatus() {
 
 app.get("/api/health", (_req, res) => {
   const r = researchStatus();
-  res.json({ ok: true, claude: hasKey, research: { papers: r.papers.length, chunks: r.chunks } });
+  res.json({ ok: true, claude: hasKey, storage: store.kind, research: { papers: r.papers.length, chunks: r.chunks } });
+});
+
+const store = createStore();
+
+app.get("/api/designs", async (_req, res) => {
+  try { res.json({ storage: store.kind, designs: await store.list() }); }
+  catch (err) { console.error("[designs] list failed:", err); res.status(502).json({ error: "Could not load saved designs." }); }
+});
+
+app.get("/api/designs/:id", async (req, res) => {
+  try {
+    const d = await store.get(req.params.id);
+    if (!d) { res.status(404).json({ error: "Not found." }); return; }
+    res.json(d);
+  } catch (err) { console.error("[designs] get failed:", err); res.status(502).json({ error: "Could not load the design." }); }
+});
+
+app.post("/api/designs", async (req, res) => {
+  const why = checkDesignInput(req.body);
+  if (why) { res.status(400).json({ error: why }); return; }
+  try { res.json(await store.save(req.body as DesignInput)); }
+  catch (err) { console.error("[designs] save failed:", err); res.status(502).json({ error: "Could not save the design." }); }
+});
+
+app.delete("/api/designs/:id", async (req, res) => {
+  try { await store.remove(req.params.id); res.json({ ok: true }); }
+  catch (err) { console.error("[designs] delete failed:", err); res.status(502).json({ error: "Could not delete the design." }); }
 });
 
 app.post("/api/brainstorm", async (req, res) => {

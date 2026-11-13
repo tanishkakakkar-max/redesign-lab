@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { BrainstormPanel, type BrainstormState } from "./components/BrainstormPanel";
 import { CritiquePanel } from "./components/CritiquePanel";
+import { DesignsPanel, type SavedDesign } from "./components/DesignsPanel";
 import { EvidencePanel, type ResearchStatus } from "./components/EvidencePanel";
 import { ImpactPanel } from "./components/ImpactPanel";
 import { LeverTable } from "./components/LeverTable";
@@ -10,7 +11,8 @@ import { EXAMPLE_TEE } from "./data/example";
 import { DEFAULT_SETTINGS, SEGMENTS } from "./data/segments";
 import { applyCitations, applyThresholdCitations, type CitationStore, citationLabel, EMPTY_CITATIONS } from "./lib/citations";
 import { ideaToLever } from "./lib/edits";
-import { calculateLca } from "./lib/lca";
+import { calculateLca, singleScore } from "./lib/lca";
+import { buildReport } from "./lib/report";
 import { LEVERS } from "./lib/levers";
 import { evaluateLevers, recommend } from "./lib/recommend";
 import type { ImpactMetric, Product, PvSettings } from "./lib/types";
@@ -22,6 +24,8 @@ export default function App() {
   const [citations, setCitations] = useState<CitationStore>(EMPTY_CITATIONS);
   const [research, setResearch] = useState<ResearchStatus | null>(null);
   const [brainstorm, setBrainstorm] = useState<BrainstormState>({ ideas: [], rejected: [] });
+  // Last critique run, tagged with the inputs it describes so a stale log is never exported or saved.
+  const [critique, setCritique] = useState<{ key: string; log: unknown } | null>(null);
   const segment = SEGMENTS.find((s) => s.id === segmentId)!;
 
   // Research corpus and saved citations (roadmap step 3). The app works without the API.
@@ -49,6 +53,28 @@ export default function App() {
       return { base: null, evals: [], rec: null, error: (e as Error).message };
     }
   }, [product, segment, settings, levers]);
+
+  const inputsKey = JSON.stringify([product, segment.id, settings, levers.map((l) => [l.id, l.sacrifice, l.benefit])]);
+  const critiqueLog = critique?.key === inputsKey ? critique.log : null;
+  const report = useMemo(() => (computed.base
+    ? buildReport({ product, segment, settings, base: computed.base, evals: computed.evals, rec: computed.rec, critiqueLog })
+    : null), [computed, product, segment, settings, critiqueLog]);
+  const summary = computed.base ? {
+    singleScore_uPt: singleScore(computed.base.perWear) * 1e6,
+    co2PerWear: computed.base.perWear.cc,
+    recommended: computed.rec?.levers.map((l) => l.name) ?? [],
+    perceivedValue: computed.rec?.score.value ?? null,
+    impactCut: computed.rec?.impactCut ?? null,
+  } : null;
+
+  function loadDesign(d: SavedDesign) {
+    setProduct(d.product);
+    setSegmentId(SEGMENTS.some((s) => s.id === d.segmentId) ? d.segmentId : "main");
+    setSettings(d.settings);
+    setBrainstorm({ ideas: d.aiIdeas ?? [], rejected: [] });
+    setCritique(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   return (
     <div className="wrap">
@@ -113,9 +139,12 @@ export default function App() {
             <RecommendationPanel product={product} base={computed.base} rec={computed.rec} segment={segment} settings={settings} />
           )}
 
-          {computed.base && <CritiquePanel product={product} segment={segment} settings={settings} base={computed.base} levers={levers} />}
+          {computed.base && <CritiquePanel product={product} segment={segment} settings={settings} base={computed.base} levers={levers}
+            onResult={(log) => setCritique({ key: inputsKey, log })} />}
 
           <EvidencePanel levers={levers} settings={settings} citations={citations} status={research} onSaved={setCitations} />
+
+          <DesignsPanel report={report} summary={summary} aiIdeas={brainstorm.ideas} critiqueLog={critiqueLog} citations={citations} onLoad={loadDesign} />
         </main>
       </div>
     </div>
