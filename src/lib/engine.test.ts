@@ -1,0 +1,155 @@
+import { EXAMPLE_TEE } from "../data/example";
+import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments";
+import { applyObjections, offlineCritic, runCritiqueLoop } from "./critiqueLoop";
+import { averageCut, calculateLca, cutsPerWear, hotspots } from "./lca";
+import { LEVERS } from "./levers";
+import { equationText, scorePerceivedValue } from "./perceivedValue";
+import { evaluateLevers, recommend } from "./recommend";
+import type { Product } from "./types";
+
+const main = SEGMENTS.find((s) => s.id === "main")!;
+
+describe("calculateLca", () => {
+  it("matches a hand calculation for the example tee (climate)", () => {
+    // Hand calc: fabric = 0.18 / 0.85 = 0.2118 kg
+    // fibre  = 0.2118 × (0.95×8 + 0.05×18)          = 1.800
+    // dye    = 0.2118 × 3.0                         = 0.635
+    // make   = 1.2 kWh × 0.71                       = 0.852
+    // trans  = 0.18 t·km/1000 × (300×.1 + 14500×.016 + 200×.1) = 0.0508
+    // pack   = 0.05
+    // use    = 50 washes × 0.045 load × 0.6 kWh × 0.37 = 0.4995
+    // eol    = 0.117×(0.95+0.0025) + 0.036×(0.095+0.115) = 0.1190
+    const r = calculateLca(EXAMPLE_TEE);
+    expect(r.byStage.mat.co2).toBeCloseTo(1.8, 2);
+    expect(r.byStage.dye.co2).toBeCloseTo(0.635, 2);
+    expect(r.byStage.make.co2).toBeCloseTo(0.852, 3);
+    expect(r.byStage.use.co2).toBeCloseTo(0.4995, 3);
+    expect(r.total.co2).toBeCloseTo(4.01, 1);
+    expect(r.perWear.co2).toBeCloseTo(r.total.co2 / 50, 6);
+  });
+
+  it("puts conventional cotton farming as the water hotspot", () => {
+    const h = hotspots(calculateLca(EXAMPLE_TEE)).find((x) => x.category === "water")!;
+    expect(h.stage).toBe("mat");
+    expect(h.share).toBeGreaterThan(0.75);
+  });
+
+  it("calibrates climate to a known LCA number without touching other categories", () => {
+    const calc = calculateLca(EXAMPLE_TEE);
+    const known = calculateLca({ ...EXAMPLE_TEE, inputMode: "known", knownCo2e: 7.5 });
+    expect(known.total.co2).toBeCloseTo(7.5, 6);
+    expect(known.total.water).toBeCloseTo(calc.total.water, 6);
+  });
+
+  it("normalises material percentages that do not sum to 100", () => {
+    const a = calculateLca(EXAMPLE_TEE);
+    const b = calculateLca({ ...EXAMPLE_TEE, materials: [{ material: "cotton", percent: 190 }, { material: "elast", percent: 10 }] });
+    expect(b.total.co2).toBeCloseTo(a.total.co2, 6);
+  });
+
+  it("throws on an unknown country rather than silently using zero", () => {
+    expect(() => calculateLca({ ...EXAMPLE_TEE, factoryCountry: "Atlantis" })).toThrow(/Atlantis/);
+  });
+});
+
+describe("levers", () => {
+  it("never mutate the input product", () => {
+    const snapshot = JSON.stringify(EXAMPLE_TEE);
+    for (const l of LEVERS) if (l.applies(EXAMPLE_TEE)) l.apply(EXAMPLE_TEE);
+    expect(JSON.stringify(EXAMPLE_TEE)).toBe(snapshot);
+  });
+
+  it("organic cotton cuts water by more than 40% per wear", () => {
+    const l = LEVERS.find((x) => x.id === "organic-cotton")!;
+    const before = calculateLca(EXAMPLE_TEE);
+    const after = calculateLca(l.apply(EXAMPLE_TEE));
+    expect(after.perWear.water).toBeLessThan(before.perWear.water * 0.6);
+  });
+
+  it("durability improves every category per wear", () => {
+    const l = LEVERS.find((x) => x.id === "durability")!;
+    const cuts = cutsPerWear(calculateLca(l.apply(EXAMPLE_TEE)), calculateLca(EXAMPLE_TEE));
+    for (const v of Object.values(cuts)) expect(v).toBeGreaterThan(0);
+    expect(averageCut(calculateLca(l.apply(EXAMPLE_TEE)), calculateLca(EXAMPLE_TEE))).toBeGreaterThan(15);
+  });
+});
+
+describe("perceived value", () => {
+  it("penalises price above the JND three times harder than below", () => {
+    const below = scorePerceivedValue({ impactCut: 0, pricePct: 9, sacrifice: {}, benefit: {} }, main.weights, DEFAULT_SETTINGS);
+    const above = scorePerceivedValue({ impactCut: 0, pricePct: 11, sacrifice: {}, benefit: {} }, main.weights, DEFAULT_SETTINGS);
+    expect(below.sacrifice).toBeCloseTo(0.45, 6);
+    expect(above.sacrifice).toBeCloseTo(1.65, 6);
+  });
+
+  it("caps the eco benefit at twice the claim threshold", () => {
+    const s = scorePerceivedValue({ impactCut: 90, pricePct: 0, sacrifice: {}, benefit: {} }, main.weights, DEFAULT_SETTINGS);
+    expect(s.benefit).toBeCloseTo(main.weights.eco * 2, 6);
+  });
+
+  it("produces an equation that shows every term", () => {
+    const s = scorePerceivedValue({ impactCut: 20, pricePct: 5, sacrifice: { look: 1 }, benefit: { longevity: 2 } }, main.weights, DEFAULT_SETTINGS);
+    const eq = equationText(s);
+    expect(eq).toContain("eco claim");
+    expect(eq).toContain("longevity");
+    expect(eq).toContain("below JND");
+    expect(eq).toContain("PV = PB − PS");
+  });
+});
+
+describe("recommend", () => {
+  it("ranks levers by perceived value, highest first", () => {
+    const evs = evaluateLevers(EXAMPLE_TEE, main.weights, DEFAULT_SETTINGS);
+    for (let i = 1; i < evs.length; i++) expect(evs[i - 1].score.value).toBeGreaterThanOrEqual(evs[i].score.value);
+  });
+
+  it("builds a bundle with positive value and a real impact cut", () => {
+    const rec = recommend(EXAMPLE_TEE, main.weights, DEFAULT_SETTINGS)!;
+    expect(rec).not.toBeNull();
+    expect(rec.score.value).toBeGreaterThan(0);
+    expect(rec.impactCut).toBeGreaterThan(0);
+  });
+
+  it("never combines conflicting dye levers", () => {
+    for (const seg of SEGMENTS) {
+      const rec = recommend(EXAMPLE_TEE, seg.weights, { priceJnd: 40, claimThreshold: 5 });
+      const ids = rec?.levers.map((l) => l.id) ?? [];
+      expect(ids.includes("low-impact-dye") && ids.includes("undyed")).toBe(false);
+    }
+  });
+
+  it("only crosses the price JND when it records a justification", () => {
+    const rec = recommend(EXAMPLE_TEE, main.weights, DEFAULT_SETTINGS)!;
+    if (rec.pricePct > DEFAULT_SETTINGS.priceJnd) expect(rec.justifiedOverJnd.length).toBeGreaterThan(0);
+  });
+});
+
+describe("critique loop", () => {
+  it("applyObjections clamps scores to 0–3 and leaves other levers untouched", () => {
+    const out = applyObjections(LEVERS, [{ persona: "x", leverId: "care-label", dimension: "convenience", delta: 9, reason: "" }]);
+    expect(out.find((l) => l.id === "care-label")!.sacrifice.convenience).toBe(3);
+    expect(out.find((l) => l.id === "organic-cotton")).toBe(LEVERS.find((l) => l.id === "organic-cotton"));
+  });
+
+  it("converges with the offline critic and logs every round", async () => {
+    const product: Product = { ...EXAMPLE_TEE };
+    const res = await runCritiqueLoop({
+      product, segment: main, settings: DEFAULT_SETTINGS, critic: offlineCritic,
+      equationOf: (r) => equationText(r.score), maxRounds: 5,
+    });
+    expect(res.rounds.length).toBeGreaterThan(0);
+    expect(res.rounds.length).toBeLessThanOrEqual(5);
+    expect(res.final).not.toBeNull();
+    expect(["holds", "max-rounds"]).toContain(res.stoppedBecause);
+  });
+
+  it("stops after maxRounds when the critic never accepts", async () => {
+    const res = await runCritiqueLoop({
+      product: EXAMPLE_TEE, segment: main, settings: DEFAULT_SETTINGS, maxRounds: 2,
+      equationOf: (r) => equationText(r.score),
+      critic: async (req) => ({ verdict: "revise", summary: "no", objections: [{ persona: "p", leverId: req.bundle[0].id, dimension: "quality", delta: 0.1, reason: "r" }] }),
+    });
+    expect(res.rounds).toHaveLength(2);
+    expect(res.stoppedBecause).toBe("max-rounds");
+  });
+});

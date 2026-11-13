@@ -1,0 +1,88 @@
+import { useMemo, useState } from "react";
+import { CritiquePanel } from "./components/CritiquePanel";
+import { ImpactPanel } from "./components/ImpactPanel";
+import { LeverTable } from "./components/LeverTable";
+import { ProductForm } from "./components/ProductForm";
+import { RecommendationPanel } from "./components/RecommendationPanel";
+import { EXAMPLE_TEE } from "./data/example";
+import { DEFAULT_SETTINGS, SEGMENTS } from "./data/segments";
+import { calculateLca } from "./lib/lca";
+import { evaluateLevers, recommend } from "./lib/recommend";
+import type { Product, PvSettings } from "./lib/types";
+
+export default function App() {
+  const [product, setProduct] = useState<Product>(EXAMPLE_TEE);
+  const [segmentId, setSegmentId] = useState("main");
+  const [settings, setSettings] = useState<PvSettings>(DEFAULT_SETTINGS);
+  const segment = SEGMENTS.find((s) => s.id === segmentId)!;
+
+  const computed = useMemo(() => {
+    try {
+      const base = calculateLca(product);
+      const evals = evaluateLevers(product, segment.weights, settings);
+      const rec = recommend(product, segment.weights, settings);
+      return { base, evals, rec, error: null as string | null };
+    } catch (e) {
+      return { base: null, evals: [], rec: null, error: (e as Error).message };
+    }
+  }, [product, segment, settings]);
+
+  return (
+    <div className="wrap">
+      <header className="top">
+        <div>
+          <div className="tag">Screening-level LCA · cradle-to-grave · 6 impact categories</div>
+          <h1>Redesign Lab</h1>
+          <p className="sub">
+            Enter an existing product, see its life cycle impact by stage, and get the redesign with the best
+            perceived value: perceived benefit minus perceived sacrifice, with every term shown.
+          </p>
+        </div>
+        <p className="notice">
+          Impact factors are rounded estimates for prototyping, not a licensed database. Results are not verified and
+          should not be used for public comparative claims.
+        </p>
+      </header>
+
+      <div className="grid">
+        <ProductForm product={product} onChange={setProduct} />
+        <main className="results">
+          {computed.error && <div className="panel sec error" role="alert">{computed.error}</div>}
+          {computed.base && <ImpactPanel product={product} result={computed.base} />}
+
+          <section className="panel sec" aria-labelledby="h-lev">
+            <h2 id="h-lev">Redesign levers</h2>
+            <p className="lede">
+              Each lever is applied alone and the LCA is recalculated. PV = PB − PS for the selected customer
+              segment. Price changes under the just-noticeable difference (JND) barely register.
+            </p>
+            <div className="controls">
+              <div className="seg" role="group" aria-label="Customer segment">
+                {SEGMENTS.map((s) => (
+                  <button key={s.id} type="button" aria-pressed={s.id === segmentId} onClick={() => setSegmentId(s.id)}>
+                    {s.name}
+                  </button>
+                ))}
+              </div>
+              <label>Price JND (%)
+                <input id="jnd" type="number" min={1} max={40} value={settings.priceJnd}
+                  onChange={(e) => setSettings({ ...settings, priceJnd: Number(e.target.value) || 1 })} />
+              </label>
+              <label>Eco claim needs (% cut)
+                <input id="claim" type="number" min={1} max={60} value={settings.claimThreshold}
+                  onChange={(e) => setSettings({ ...settings, claimThreshold: Number(e.target.value) || 1 })} />
+              </label>
+            </div>
+            <LeverTable evals={computed.evals} />
+          </section>
+
+          {computed.base && (
+            <RecommendationPanel product={product} base={computed.base} rec={computed.rec} segment={segment} settings={settings} />
+          )}
+
+          {computed.base && <CritiquePanel product={product} segment={segment} settings={settings} base={computed.base} />}
+        </main>
+      </div>
+    </div>
+  );
+}

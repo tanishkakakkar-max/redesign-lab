@@ -1,0 +1,44 @@
+# Redesign Lab
+
+Web app where a product manager enters an existing physical product (apparel first), gets a
+screening-level cradle-to-grave LCA, and receives the redesign with the best perceived value,
+shown as a full equation: **PV = perceived benefit (PB) − perceived sacrifice (PS)**.
+
+Personal portfolio project. Accuracy target: "good enough to work", clearly labelled as
+screening-level and unverified. Never present results as ISO-verified.
+
+## Commands
+- `npm run dev` — Vite front end (5173) + API server (8787) together
+- `npm test` — Vitest engine tests (must stay green)
+- `npm run typecheck` / `npm run build`
+- `npm start` — production server, serves `dist/` and the API
+
+## Architecture
+```
+src/data/       factors.ts (characterization factors), segments.ts (PV weights), example.ts (fixture)
+src/lib/        PURE engine, no React, no fetch:
+  types.ts        shared types
+  lca.ts          calculateLca(product) -> byStage/total/perWear; hotspots; cutsPerWear; averageCut
+  levers.ts       LEVERS: each lever is a pure function Product -> Product (+ price %, noticeability 0–3)
+  perceivedValue.ts scorePerceivedValue -> PB, PS, PV with a formula string per term; equationText
+  recommend.ts    evaluateLevers (each alone) + recommend (greedy bundle under price JND)
+  critiqueLoop.ts runCritiqueLoop(critic injected) + offlineCritic + applyObjections
+  engine.test.ts  hand-calculated fixture + behaviour tests
+src/components/ React UI (ProductForm, ImpactPanel, LeverTable, RecommendationPanel, CritiquePanel)
+server/         Express API. index.ts (/api/health, /api/critique), claudeCritic.ts (Anthropic SDK)
+```
+
+## Rules
+- Keep `src/lib` pure and framework-free so it can move behind an API or be swapped for Brightway.
+- Levers must never mutate their input (there is a test). Always recalculate the LCA; never estimate a lever's effect.
+- Every PV term must carry a human-readable `formula` so the UI can show where the number came from.
+- Functional unit is **one wear**. Compare designs per wear, not per unit.
+- The Anthropic key lives only in `.env` on the server. Never import the SDK in `src/`.
+- Claude output is untrusted: validate it (`validate()` in claudeCritic.ts) before it touches scores.
+- When adding a factor or JND threshold, add its source in a comment (and later in the UI).
+- Run `npm test` and `npm run typecheck` before calling a change done.
+
+## Current placeholders (replace in order, see docs/ROADMAP.md)
+1. Factors in `src/data/factors.ts` are rounded literature-style estimates, not a database.
+2. Lever noticeability scores and segment weights are guesses; JND research is not wired in yet.
+3. Eco "impact cut" is an equal-weighted average of 6 categories, a stand-in for the EF 3.1 single score.
