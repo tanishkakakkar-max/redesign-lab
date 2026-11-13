@@ -39,7 +39,7 @@ export default function App() {
           </p>
         </div>
         <p className="notice">
-          Impact factors are rounded estimates for prototyping, not a licensed database. Results are not verified and
+          Screening-level LCA. Factors come from public sources where available and placeholders elsewhere (see Data sources). Results are not verified and
           should not be used for public comparative claims.
         </p>
       </header>

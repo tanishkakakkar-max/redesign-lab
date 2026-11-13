@@ -1,7 +1,7 @@
 import { DYE, GRID, MATERIALS, PACKAGING, TRANSPORT } from "../data/factors";
 import type { DyeKey, MaterialKey, PackKey, Product, TransportMode, WashTemp } from "../lib/types";
 
-const COUNTRIES = Object.keys(GRID);
+const COUNTRIES = Object.keys(GRID).sort();
 
 export function ProductForm({ product: p, onChange }: { product: Product; onChange: (p: Product) => void }) {
   const set = <K extends keyof Product>(k: K, v: Product[K]) => onChange({ ...p, [k]: v });

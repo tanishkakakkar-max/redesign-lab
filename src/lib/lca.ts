@@ -2,8 +2,8 @@
 // Pure functions only, so it can move behind an API (or be replaced by Brightway) later.
 
 import {
-  CATEGORIES, DRYER_KWH_PER_LOAD, DYE, GRID, MATERIALS, PACKAGING, STAGES,
-  TRANSPORT, WASH_KWH, WASH_LOAD_KG, WASH_WATER_L_PER_LOAD,
+  CATEGORIES, DYE, ELECTRICITY_PROXY, gridIntensity, KNITTING, LAUNDRY, MATERIALS, PACKAGING, SPINNING, STAGES,
+  TRANSPORT, TRANSPORT_PROXY,
 } from "../data/factors";
 import type { CategoryKey, Impacts, LcaResult, Product, StageKey } from "./types";
 
@@ -17,22 +17,17 @@ function addScaled(target: Impacts, factor: Partial<Impacts>, scale: number): vo
   for (const k of CATEGORY_KEYS) target[k] += (factor[k] ?? 0) * scale;
 }
 
-function grid(country: string): number {
-  const g = GRID[country];
-  if (g === undefined) throw new Error(`Unknown country for grid intensity: ${country}`);
-  return g;
-}
-
-/** Electricity: CO₂ from grid, primary fossil energy roughly ∝ grid carbon intensity. */
+/** Electricity: CO₂ from the grid (Ember 2024); fossil energy and water are rough proxies. */
 function electricity(kwh: number, country: string): Partial<Impacts> {
-  const g = grid(country);
-  return { co2: kwh * g, fossil: kwh * 10 * g, water: kwh * 2 };
+  const g = gridIntensity(country);
+  return { co2: kwh * g, fossil: kwh * ELECTRICITY_PROXY.fossilMjPerKgCo2 * g, water: kwh * ELECTRICITY_PROXY.waterLPerKwh };
 }
 
 export function calculateLca(p: Product): LcaResult {
   const byStage = Object.fromEntries(STAGES.map((s) => [s.key, zeroImpacts()])) as Record<StageKey, Impacts>;
 
   // 1. Fibre & fabric. Cutting waste means more fabric is made than ends up in the garment.
+  //    Fibre factors are cradle-to-fibre-gate; spinning and knitting are electricity at the factory grid.
   const totalPct = p.materials.reduce((a, m) => a + m.percent, 0) || 1;
   const fabricKg = p.weightKg / (1 - Math.min(Math.max(p.cuttingWaste, 0), 0.9));
   let naturalShare = 0;
@@ -42,6 +37,7 @@ export function calculateLca(p: Product): LcaResult {
     addScaled(byStage.mat, f, fabricKg * share);
     if (f.natural) naturalShare += share;
   }
+  addScaled(byStage.mat, electricity(fabricKg * (SPINNING.kwhPerKg + KNITTING.kwhPerKg), p.factoryCountry), 1);
 
   // 2. Dyeing & finishing
   addScaled(byStage.dye, DYE[p.dye], fabricKg);
@@ -51,8 +47,8 @@ export function calculateLca(p: Product): LcaResult {
 
   // 4. Transport (tonne-km)
   for (const leg of p.transport) {
-    const co2 = (p.weightKg * leg.km / 1000) * TRANSPORT[leg.mode];
-    addScaled(byStage.trans, { co2, fossil: co2 * 14, tox: co2 * 0.05 }, 1);
+    const co2 = (p.weightKg * leg.km / 1000) * TRANSPORT[leg.mode].kgPerTkm;
+    addScaled(byStage.trans, { co2, fossil: co2 * TRANSPORT_PROXY.fossilMjPerKgCo2, tox: co2 * TRANSPORT_PROXY.toxPerKgCo2 }, 1);
   }
 
   // 5. Packaging
@@ -60,10 +56,10 @@ export function calculateLca(p: Product): LcaResult {
 
   // 6. Use: this garment's share of each wash load
   const washes = p.expectedWears / Math.max(1, p.wearsPerWash);
-  const loadShare = p.weightKg / WASH_LOAD_KG;
-  const kwh = washes * loadShare * (WASH_KWH[p.washTempC] + (p.tumbleDry ? DRYER_KWH_PER_LOAD : 0));
+  const loadShare = p.weightKg / LAUNDRY.loadKg;
+  const kwh = washes * loadShare * (LAUNDRY.washKwh[p.washTempC] + (p.tumbleDry ? LAUNDRY.dryerKwhPerLoad : 0));
   addScaled(byStage.use, electricity(kwh, p.useCountry), 1);
-  addScaled(byStage.use, { water: WASH_WATER_L_PER_LOAD, eutro: 1.5, tox: 0.3 }, washes * loadShare);
+  addScaled(byStage.use, { water: LAUNDRY.waterLPerLoad, eutro: 1.5, tox: 0.3 }, washes * loadShare);
 
   // 7. End of life. Natural fibres emit methane in landfill; synthetics emit fossil CO₂ when burned.
   const lf = p.weightKg * p.eolLandfill;

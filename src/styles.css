@@ -80,6 +80,12 @@ td.strong { font-weight: 600; }
 .seg button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .chip { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.part { color: var(--accent); }
+.sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.sources li { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.sources .chip { justify-self: start; }
+.sources a { color: var(--accent); }
+@media (max-width: 520px) { .sources li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 .good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
 .lever-name { font-weight: 700; }
 .lever-note { font-size: 12.5px; color: var(--muted); }

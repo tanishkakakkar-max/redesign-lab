@@ -1,12 +1,33 @@
-// Screening-level characterization factors.
+// Screening-level characterization factors, each with its source.
 //
-// These are rounded, literature-style estimates for prototyping only. They are NOT
-// from a licensed database. Replace them with ecoinvent / Agribalyse / an LCA API
-// (see docs/ROADMAP.md, step 1) before any public claim.
+// Every factor carries `source` and `year`. `source: "placeholder"` means no citable figure was
+// found and the number is a rounded estimate; the UI flags it. A sourced factor can still have
+// individual categories that are placeholders: those are listed in `placeholderFor`.
 //
-// Units: material, dye factors are per kg of finished fabric (cradle-to-greige).
+// Basis change (roadmap step 1): material factors are now CRADLE-TO-FIBRE-GATE, because that is
+// what published fibre LCAs report. Spinning and knitting are modelled separately as electricity
+// (SPINNING_KWH_PER_KG, KNITTING_KWH_PER_KG) at the factory country's grid.
+// Placeholder materials were previously cradle-to-greige estimates. To put them on the same basis,
+// the modelled processing burden at India's grid (4.14 kWh/kg × 0.705 = 2.92 kg CO₂e, 29.2 MJ,
+// 8.3 L) was subtracted, with a floor of 30% of the old value. They remain placeholders.
 
 import type { CategoryKey, DyeKey, Impacts, MaterialKey, PackKey, StageKey, TransportMode } from "../lib/types";
+
+export const PLACEHOLDER = "placeholder";
+
+export interface SourceRef {
+  /** Citation, or "placeholder" when no citable figure was found. */
+  source: string;
+  year: number | null;
+  url?: string;
+  note?: string;
+  /** Categories of an otherwise sourced factor that are still placeholders. */
+  placeholderFor?: CategoryKey[];
+}
+
+export const isPlaceholder = (s: SourceRef) => s.source === PLACEHOLDER;
+
+const placeholder = (note?: string): SourceRef => ({ source: PLACEHOLDER, year: null, note });
 
 export const CATEGORIES: { key: CategoryKey; name: string; unit: string; decimals: number }[] = [
   { key: "co2", name: "Climate change", unit: "kg CO₂e", decimals: 2 },
@@ -27,48 +48,151 @@ export const STAGES: { key: StageKey; name: string }[] = [
   { key: "eol", name: "End of life" },
 ];
 
-export interface MaterialFactor extends Impacts { name: string; natural: boolean }
+// ---------------------------------------------------------------------------------------------
+// Sources used below
+// ---------------------------------------------------------------------------------------------
 
+/** Textile Exchange (2014), LCA of Organic Cotton Fiber, with PE International. Results reported
+ *  as 978 kg CO₂e and 180 m³ blue water per tonne organic fibre; −46% GWP, −91% blue water,
+ *  −26% eutrophication, −62% primary energy vs conventional (baseline 2,120 m³/t blue water). */
+const TE_2014 = "Textile Exchange (2014), Life Cycle Assessment of Organic Cotton Fiber (PE International), as reported by Soil Association 'Cool Cotton' and GOTS";
+const TE_2014_URL = "https://global-standards.org/news/new-lca-from-te-organic-cotton-proven-to-cause-less-environmental-damage-than-conventional-cotton";
+
+const ALL_BUT = (...k: CategoryKey[]) => (["co2", "water", "land", "eutro", "tox", "fossil"] as CategoryKey[]).filter((c) => !k.includes(c));
+
+export interface MaterialFactor extends Impacts, SourceRef { name: string; natural: boolean }
+
+/** Per kg of fibre, cradle-to-fibre-gate. */
 export const MATERIALS: Record<MaterialKey, MaterialFactor> = {
-  cotton:  { name: "Cotton, conventional", co2: 8.0, water: 2700, land: 6.5,  eutro: 35, tox: 9, fossil: 60,  natural: true },
-  ocotton: { name: "Cotton, organic",      co2: 6.0, water: 1000, land: 9.0,  eutro: 15, tox: 3, fossil: 50,  natural: true },
-  rcotton: { name: "Cotton, recycled",     co2: 2.5, water: 150,  land: 0.3,  eutro: 3,  tox: 2, fossil: 30,  natural: true },
-  poly:    { name: "Polyester",            co2: 9.5, water: 70,   land: 0.1,  eutro: 4,  tox: 5, fossil: 125, natural: false },
-  rpet:    { name: "Polyester, recycled",  co2: 5.0, water: 50,   land: 0.05, eutro: 3,  tox: 4, fossil: 60,  natural: false },
-  nylon:   { name: "Nylon",                co2: 13,  water: 150,  land: 0.1,  eutro: 6,  tox: 6, fossil: 160, natural: false },
-  rnylon:  { name: "Nylon, recycled",      co2: 6.5, water: 90,   land: 0.05, eutro: 4,  tox: 5, fossil: 80,  natural: false },
-  elast:   { name: "Elastane",             co2: 18,  water: 100,  land: 0.1,  eutro: 5,  tox: 7, fossil: 200, natural: false },
-  visc:    { name: "Viscose",              co2: 7.5, water: 400,  land: 3,    eutro: 8,  tox: 8, fossil: 70,  natural: true },
-  lyo:     { name: "Lyocell",              co2: 5.5, water: 150,  land: 2.5,  eutro: 5,  tox: 2, fossil: 50,  natural: true },
-  linen:   { name: "Linen",                co2: 5.0, water: 300,  land: 7,    eutro: 12, tox: 3, fossil: 40,  natural: true },
-  hemp:    { name: "Hemp",                 co2: 4.5, water: 250,  land: 4,    eutro: 8,  tox: 2, fossil: 35,  natural: true },
-  wool:    { name: "Wool",                 co2: 25,  water: 500,  land: 120,  eutro: 60, tox: 4, fossil: 60,  natural: true },
+  cotton: {
+    name: "Cotton, conventional", natural: true,
+    co2: 1.81, water: 2120, land: 6.5, eutro: 35, tox: 9, fossil: 30.8,
+    source: TE_2014, year: 2014, url: TE_2014_URL, placeholderFor: ALL_BUT("co2", "water"),
+    note: "Conventional baseline implied by the TE 2014 comparison: 978 ÷ (1 − 0.46) ≈ 1,811 kg CO₂e/t; 2,120 m³/t blue water. Cradle-to-gin-gate.",
+  },
+  ocotton: {
+    name: "Cotton, organic", natural: true,
+    co2: 0.98, water: 180, land: 9.0, eutro: 25.9, tox: 3, fossil: 11.7,
+    source: TE_2014, year: 2014, url: TE_2014_URL, placeholderFor: ALL_BUT("co2", "water"),
+    note: "978 kg CO₂e and 180 m³ blue water per tonne fibre. Eutrophication and fossil apply the reported −26% and −62% to the conventional placeholders, so they stay placeholders.",
+  },
+  rcotton: { name: "Cotton, recycled", natural: true, co2: 0.75, water: 142, land: 0.3, eutro: 3, tox: 2, fossil: 9.0,
+    ...placeholder("Textile Exchange published a recycled cotton LCA in March 2026, but its summary gives no figures.") },
+  poly:   { name: "Polyester",           natural: false, co2: 6.58, water: 62,  land: 0.1,  eutro: 4,  tox: 5, fossil: 95.8,  ...placeholder() },
+  rpet:   { name: "Polyester, recycled", natural: false, co2: 2.08, water: 42,  land: 0.05, eutro: 3,  tox: 4, fossil: 30.8,  ...placeholder() },
+  nylon:  { name: "Nylon",               natural: false, co2: 10.1, water: 142, land: 0.1,  eutro: 6,  tox: 6, fossil: 130.8, ...placeholder() },
+  rnylon: { name: "Nylon, recycled",     natural: false, co2: 3.58, water: 82,  land: 0.05, eutro: 4,  tox: 5, fossil: 50.8,  ...placeholder() },
+  elast: {
+    name: "Elastane", natural: false,
+    co2: 24.6, water: 92, land: 0.1, eutro: 5, tox: 7, fossil: 170.8,
+    source: "Carbonfact material database, elastane (mean of collected datasets)", year: 2025,
+    url: "https://www.carbonfact.com/materials/elastane", placeholderFor: ALL_BUT("co2"),
+    note: "Secondary source; the underlying system boundary is not published. Treat as indicative.",
+  },
+  visc:  { name: "Viscose", natural: true, co2: 4.58, water: 392, land: 3,   eutro: 8,  tox: 8, fossil: 40.8, ...placeholder("Shen, Worrell & Patel (2010) has Lenzing viscose data but is paywalled; not used.") },
+  lyo:   { name: "Lyocell", natural: true, co2: 2.58, water: 142, land: 2.5, eutro: 5,  tox: 2, fossil: 20.8, ...placeholder() },
+  linen: { name: "Linen",   natural: true, co2: 2.08, water: 292, land: 7,   eutro: 12, tox: 3, fossil: 12.0, ...placeholder() },
+  hemp:  { name: "Hemp",    natural: true, co2: 1.58, water: 242, land: 4,   eutro: 8,  tox: 2, fossil: 10.5, ...placeholder() },
+  wool: {
+    name: "Wool", natural: true,
+    co2: 37.7, water: 492, land: 120, eutro: 60, tox: 4, fossil: 30.8,
+    source: "Australian Wool Innovation / AMPC / DAFF wool carbon footprint update (24.5 kg CO₂e per kg greasy wool)", year: 2026,
+    url: "https://www.wool.com/news-events/beyond-the-bale/issue-105-autumn-2026/defending-the-fibre-105/",
+    placeholderFor: ALL_BUT("co2"),
+    note: "Converted to clean fibre with an assumed 65% scouring yield (24.5 ÷ 0.65). Wool results swing 3× with the wool/meat allocation method (Wiedemann et al. 2016).",
+  },
 };
 
-export const DYE: Record<DyeKey, Impacts & { name: string }> = {
-  conv: { name: "Conventional reactive",     co2: 3.0, water: 120, land: 0, eutro: 10,  tox: 8,   fossil: 40 },
-  low:  { name: "Low-impact / closed loop",  co2: 1.6, water: 60,  land: 0, eutro: 4,   tox: 3,   fossil: 22 },
-  none: { name: "Undyed / natural",          co2: 0.3, water: 10,  land: 0, eutro: 0.5, tox: 0.5, fossil: 4 },
+/** Per kg of fabric. No citable dye-house data found yet. */
+export const DYE: Record<DyeKey, Impacts & SourceRef & { name: string }> = {
+  conv: { name: "Conventional reactive",    co2: 3.0, water: 120, land: 0, eutro: 10,  tox: 8,   fossil: 40, ...placeholder() },
+  low:  { name: "Low-impact / closed loop", co2: 1.6, water: 60,  land: 0, eutro: 4,   tox: 3,   fossil: 22, ...placeholder() },
+  none: { name: "Undyed / natural",         co2: 0.3, water: 10,  land: 0, eutro: 0.5, tox: 0.5, fossil: 4,  ...placeholder() },
 };
 
-/** Grid intensity, kg CO₂e per kWh (rounded). */
-export const GRID: Record<string, number> = {
-  India: 0.71, China: 0.58, Bangladesh: 0.6, Vietnam: 0.47, Turkey: 0.45,
-  Portugal: 0.18, "United States": 0.37, France: 0.06, "United Kingdom": 0.21,
+// ---------------------------------------------------------------------------------------------
+// Electricity
+// ---------------------------------------------------------------------------------------------
+
+const EMBER: SourceRef = {
+  source: "Ember, carbon intensity of electricity generation (via Our World in Data)", year: 2024,
+  url: "https://ourworldindata.org/grapher/carbon-intensity-electricity",
+  note: "Lifecycle gCO₂e per kWh generated, 2024. Excludes transmission losses.",
 };
+
+export interface GridFactor extends SourceRef { kgPerKwh: number }
+
+/** Grid intensity, kg CO₂e per kWh. Ember 2024. */
+export const GRID: Record<string, GridFactor> = Object.fromEntries(
+  Object.entries({
+    Bangladesh: 0.6957, Cambodia: 0.5388, China: 0.5554, France: 0.0405, Germany: 0.3364, India: 0.7054,
+    Indonesia: 0.6803, Italy: 0.2814, Mexico: 0.4831, Pakistan: 0.3737, Portugal: 0.1106, "Sri Lanka": 0.3784,
+    Turkey: 0.4697, "United Kingdom": 0.2165, "United States": 0.3838, Vietnam: 0.4843,
+  }).map(([country, kgPerKwh]) => [country, { kgPerKwh, ...EMBER }]),
+);
+
+/** Secondary impacts of electricity, per kWh and per unit of grid intensity. Rough proxies. */
+export const ELECTRICITY_PROXY: SourceRef & { fossilMjPerKgCo2: number; waterLPerKwh: number } = {
+  fossilMjPerKgCo2: 10, waterLPerKwh: 2,
+  ...placeholder("Fossil energy assumed ∝ grid carbon intensity; cooling water 2 L/kWh."),
+};
+
+/** Ring spinning, 100% carded cotton or synthetic, Ne 24s: 3.14 kWh per kg yarn. */
+export const SPINNING: SourceRef & { kwhPerKg: number } = {
+  kwhPerKg: 3.14,
+  source: "Danish EPA (2007), EDIPTEX Working Report 24, Annex 9 Table 9.1 (after Hammond et al. 1980)", year: 2007,
+  url: "https://www2.mst.dk/udgiv/publications/2007/978-87-7052-515-2/html/kap16_eng.htm",
+  note: "Ne 24s carded ring yarn, typical of jersey tees. Applied to all fibres (filament synthetics need less).",
+};
+
+/** Circular knitting / weaving electricity. No published figure found. */
+export const KNITTING: SourceRef & { kwhPerKg: number } = { kwhPerKg: 1.0, ...placeholder() };
+
+// ---------------------------------------------------------------------------------------------
+// Transport, packaging, use
+// ---------------------------------------------------------------------------------------------
+
+const DESNZ: Omit<SourceRef, "note"> = {
+  source: "UK DESNZ, Greenhouse gas reporting: conversion factors 2024 (freighting goods)", year: 2024,
+  url: "https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2024",
+};
+
+export interface TransportFactor extends SourceRef { kgPerTkm: number }
 
 /** kg CO₂e per tonne-km. */
-export const TRANSPORT: Record<TransportMode, number> = { sea: 0.016, truck: 0.1, rail: 0.03, air: 0.6 };
-
-/** Per unit of packaging. */
-export const PACKAGING: Record<PackKey, Impacts & { name: string }> = {
-  poly:  { name: "Virgin poly bag",        co2: 0.05, water: 0.3, land: 0,    eutro: 0.02, tox: 0.1,  fossil: 1.2 },
-  paper: { name: "Recycled paper mailer",  co2: 0.04, water: 1.5, land: 0.03, eutro: 0.03, tox: 0.05, fossil: 0.5 },
-  none:  { name: "None",                   co2: 0,    water: 0,   land: 0,    eutro: 0,    tox: 0,    fossil: 0 },
+export const TRANSPORT: Record<TransportMode, TransportFactor> = {
+  sea:   { kgPerTkm: 0.01612, ...DESNZ, note: "Cargo ship, container ship, average." },
+  truck: { kgPerTkm: 0.09752, ...DESNZ, note: "HGV (all diesel), all HGVs, average laden." },
+  rail:  { kgPerTkm: 0.02779, ...DESNZ, note: "Rail, freight train." },
+  air:   { kgPerTkm: 0.64875, ...DESNZ, note: "Freight flights, long-haul, without radiative forcing (1.099 with RF)." },
 };
 
-/** Machine wash energy per 4 kg load, kWh. */
-export const WASH_KWH: Record<30 | 40 | 60, number> = { 30: 0.4, 40: 0.6, 60: 1.0 };
-export const DRYER_KWH_PER_LOAD = 2.5;
-export const WASH_LOAD_KG = 4;
-export const WASH_WATER_L_PER_LOAD = 50;
+/** Fossil MJ and toxicity points per kg CO₂e of freight. Rough proxies. */
+export const TRANSPORT_PROXY: SourceRef & { fossilMjPerKgCo2: number; toxPerKgCo2: number } = {
+  fossilMjPerKgCo2: 14, toxPerKgCo2: 0.05, ...placeholder(),
+};
+
+/** Per unit of packaging. */
+export const PACKAGING: Record<PackKey, Impacts & SourceRef & { name: string }> = {
+  poly:  { name: "Virgin poly bag",       co2: 0.05, water: 0.3, land: 0,    eutro: 0.02, tox: 0.1,  fossil: 1.2, ...placeholder() },
+  paper: { name: "Recycled paper mailer", co2: 0.04, water: 1.5, land: 0.03, eutro: 0.03, tox: 0.05, fossil: 0.5, ...placeholder() },
+  none:  { name: "None",                  co2: 0,    water: 0,   land: 0,    eutro: 0,    tox: 0,    fossil: 0,   source: "n/a", year: null },
+};
+
+/** Machine wash energy per 4 kg load, kWh, plus dryer, load size and water. */
+export const LAUNDRY: SourceRef & {
+  washKwh: Record<30 | 40 | 60, number>; dryerKwhPerLoad: number; loadKg: number; waterLPerLoad: number;
+} = {
+  washKwh: { 30: 0.4, 40: 0.6, 60: 1.0 }, dryerKwhPerLoad: 2.5, loadKg: 4, waterLPerLoad: 50,
+  ...placeholder(),
+};
+
+/** End-of-life emission factors per kg of garment. Rough proxies. */
+export const END_OF_LIFE: SourceRef = placeholder("Landfill methane for natural fibres, fossil CO₂ when synthetics are burned.");
+
+/** Kg CO₂e per kWh for a country, or a clear error. */
+export function gridIntensity(country: string): number {
+  const g = GRID[country];
+  if (g === undefined) throw new Error(`Unknown country for grid intensity: ${country}`);
+  return g.kgPerKwh;
+}

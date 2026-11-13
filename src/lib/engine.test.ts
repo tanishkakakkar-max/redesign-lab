@@ -1,37 +1,44 @@
 import { EXAMPLE_TEE } from "../data/example";
+import { DYE, GRID, MATERIALS, PLACEHOLDER, TRANSPORT } from "../data/factors";
 import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments";
 import { applyObjections, offlineCritic, runCritiqueLoop } from "./critiqueLoop";
 import { averageCut, calculateLca, cutsPerWear, hotspots } from "./lca";
 import { LEVERS } from "./levers";
 import { equationText, scorePerceivedValue } from "./perceivedValue";
 import { evaluateLevers, recommend } from "./recommend";
+import { placeholderCategories, usedSources } from "./sources";
 import type { Product } from "./types";
 
 const main = SEGMENTS.find((s) => s.id === "main")!;
 
 describe("calculateLca", () => {
   it("matches a hand calculation for the example tee (climate)", () => {
-    // Hand calc: fabric = 0.18 / 0.85 = 0.2118 kg
-    // fibre  = 0.2118 × (0.95×8 + 0.05×18)          = 1.800
-    // dye    = 0.2118 × 3.0                         = 0.635
-    // make   = 1.2 kWh × 0.71                       = 0.852
-    // trans  = 0.18 t·km/1000 × (300×.1 + 14500×.016 + 200×.1) = 0.0508
+    // Hand calc with sourced factors (roadmap step 1):
+    // fabric = 0.18 / 0.85                                   = 0.21176 kg
+    // fibre  = 0.21176 × (0.95×1.81 [TE 2014] + 0.05×24.6 [Carbonfact]) = 0.6246
+    // spin+knit = 0.21176 × (3.14 [EDIPTEX] + 1.0 [placeholder]) kWh × 0.7054 [Ember IN 2024] = 0.6184
+    // mat stage                                              = 1.2430
+    // dye    = 0.21176 × 3.0 [placeholder]                   = 0.6353
+    // make   = 1.2 kWh × 0.7054                              = 0.8465
+    // trans  = 0.18/1000 × (300×.09752 + 14500×.01612 + 200×.09752) [DESNZ 2024] = 0.05085
     // pack   = 0.05
-    // use    = 50 washes × 0.045 load × 0.6 kWh × 0.37 = 0.4995
-    // eol    = 0.117×(0.95+0.0025) + 0.036×(0.095+0.115) = 0.1190
+    // use    = 50 washes × 0.045 load × 0.6 kWh × 0.3838 [Ember US 2024] = 0.5181
+    // eol    = 0.117×(0.95+0.0025) + 0.036×(0.095+0.115)     = 0.1190
+    // total                                                  = 3.4628
     const r = calculateLca(EXAMPLE_TEE);
-    expect(r.byStage.mat.co2).toBeCloseTo(1.8, 2);
+    expect(r.byStage.mat.co2).toBeCloseTo(1.243, 3);
     expect(r.byStage.dye.co2).toBeCloseTo(0.635, 2);
-    expect(r.byStage.make.co2).toBeCloseTo(0.852, 3);
-    expect(r.byStage.use.co2).toBeCloseTo(0.4995, 3);
-    expect(r.total.co2).toBeCloseTo(4.01, 1);
+    expect(r.byStage.make.co2).toBeCloseTo(0.8465, 3);
+    expect(r.byStage.trans.co2).toBeCloseTo(0.05085, 4);
+    expect(r.byStage.use.co2).toBeCloseTo(0.5181, 3);
+    expect(r.total.co2).toBeCloseTo(3.463, 2);
     expect(r.perWear.co2).toBeCloseTo(r.total.co2 / 50, 6);
   });
 
   it("puts conventional cotton farming as the water hotspot", () => {
     const h = hotspots(calculateLca(EXAMPLE_TEE)).find((x) => x.category === "water")!;
     expect(h.stage).toBe("mat");
-    expect(h.share).toBeGreaterThan(0.75);
+    expect(h.share).toBeGreaterThan(0.7);
   });
 
   it("calibrates climate to a known LCA number without touching other categories", () => {
@@ -49,6 +56,26 @@ describe("calculateLca", () => {
 
   it("throws on an unknown country rather than silently using zero", () => {
     expect(() => calculateLca({ ...EXAMPLE_TEE, factoryCountry: "Atlantis" })).toThrow(/Atlantis/);
+  });
+});
+
+describe("sources", () => {
+  it("every material, dye, grid and transport factor has a source and year field", () => {
+    for (const f of [...Object.values(MATERIALS), ...Object.values(DYE), ...Object.values(GRID), ...Object.values(TRANSPORT)]) {
+      expect(typeof f.source).toBe("string");
+      expect(f.source.length).toBeGreaterThan(0);
+      expect(f).toHaveProperty("year");
+      if (f.source !== PLACEHOLDER) expect(f.year).toBeGreaterThan(1970);
+    }
+  });
+
+  it("lists the sources a product uses and flags placeholder categories", () => {
+    const used = usedSources(EXAMPLE_TEE);
+    expect(used.map((u) => u.id)).toEqual(expect.arrayContaining(["mat:cotton", "mat:elast", "grid:India", "trans:sea", "dye:conv"]));
+    const ph = placeholderCategories(EXAMPLE_TEE);
+    expect(ph.co2.map((u) => u.id)).toContain("dye:conv");
+    expect(ph.co2.map((u) => u.id)).not.toContain("mat:cotton");
+    expect(ph.land.map((u) => u.id)).toContain("mat:cotton");
   });
 });
 

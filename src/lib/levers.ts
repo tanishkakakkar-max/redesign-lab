@@ -113,7 +113,7 @@ export const LEVERS: Lever[] = [
     id: "nearshore-portugal", name: "Move cut-and-sew to Portugal",
     note: "Cleaner grid and shorter route, much higher labour cost.",
     pricePct: 15, sacrifice: {}, benefit: {},
-    applies: (p) => p.factoryCountry !== "Portugal" && (GRID[p.factoryCountry] ?? 0) > 0.3,
+    applies: (p) => p.factoryCountry !== "Portugal" && (GRID[p.factoryCountry]?.kgPerKwh ?? 0) > 0.3,
     apply: (p) => ({ ...clone(p), factoryCountry: "Portugal", transport: [{ mode: "truck", km: 2200 }] }),
   },
 ];

@@ -1,10 +1,13 @@
-import { CATEGORIES, STAGES } from "../data/factors";
+import { CATEGORIES, isPlaceholder, STAGES } from "../data/factors";
 import { hotspots } from "../lib/lca";
+import { citation, isPlaceholderFor, placeholderCategories, usedSources } from "../lib/sources";
 import type { LcaResult, Product } from "../lib/types";
 import { fmt, STAGE_COLORS } from "./format";
 
 export function ImpactPanel({ product, result }: { product: Product; result: LcaResult }) {
   const hs = hotspots(result);
+  const used = usedSources(product);
+  const ph = placeholderCategories(product);
   return (
     <>
       <section className="panel sec" aria-labelledby="h-lca">
@@ -27,9 +30,19 @@ export function ImpactPanel({ product, result }: { product: Product; result: Lca
             <tbody>
               {CATEGORIES.map((c) => {
                 const t = result.total[c.key] || 1;
+                const srcs = used.filter((u) => u.categories.includes(c.key));
+                const tip = srcs.map((u) => `${u.label}: ${isPlaceholderFor(u.ref, c.key) ? "PLACEHOLDER" : `${u.ref.source}${u.ref.year ? `, ${u.ref.year}` : ""}`}`).join("\n");
                 return (
                   <tr key={c.key}>
-                    <td>{c.name}<br /><span className="hint">{c.unit}</span></td>
+                    <td title={tip}>
+                      {c.name}{" "}
+                      {ph[c.key].length > 0 && (
+                        <span className="chip warn" title={`Rests partly on placeholder data: ${ph[c.key].map((u) => u.label).join(", ")}`}>
+                          {ph[c.key].length} placeholder{ph[c.key].length > 1 ? "s" : ""}
+                        </span>
+                      )}
+                      <br /><span className="hint">{c.unit}</span>
+                    </td>
                     <td className="num">{fmt(result.total[c.key], c.decimals)}</td>
                     <td className="num">{fmt(result.perWear[c.key], Math.min(4, c.decimals + 2))}</td>
                     <td>
@@ -46,6 +59,35 @@ export function ImpactPanel({ product, result }: { product: Product; result: Lca
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="panel sec" aria-labelledby="h-src">
+        <h2 id="h-src">Data sources</h2>
+        <p className="lede">
+          Every factor behind this result. Hover a category row above to see which sources feed it. Factors marked
+          placeholder have no citable figure yet.
+        </p>
+        <ul className="sources">
+          {used.map((u) => {
+            const p = isPlaceholder(u.ref);
+            const partial = !p && (u.ref.placeholderFor?.length ?? 0) > 0;
+            return (
+              <li key={u.id} title={citation(u.ref)}>
+                <span className={`chip ${p ? "warn" : partial ? "part" : "good"}`}>{p ? "placeholder" : partial ? "partly sourced" : "sourced"}</span>
+                <span>
+                  <b>{u.label}</b>{" "}
+                  {p ? <span className="hint">{u.ref.note ?? "No citable figure found yet."}</span> : (
+                    <span className="hint">
+                      {u.ref.url ? <a href={u.ref.url} target="_blank" rel="noreferrer">{u.ref.source}</a> : u.ref.source}
+                      {u.ref.year ? `, ${u.ref.year}` : ""}
+                      {partial ? `. Placeholder for: ${u.ref.placeholderFor!.join(", ")}` : ""}
+                    </span>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
       <section className="panel sec" aria-labelledby="h-hot">

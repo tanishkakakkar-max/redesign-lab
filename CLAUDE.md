@@ -15,7 +15,7 @@ screening-level and unverified. Never present results as ISO-verified.
 
 ## Architecture
 ```
-src/data/       factors.ts (characterization factors), segments.ts (PV weights), example.ts (fixture)
+src/data/       factors.ts (sourced factors: source/year/url per factor), segments.ts (PV weights), example.ts (fixture)
 src/lib/        PURE engine, no React, no fetch:
   types.ts        shared types
   lca.ts          calculateLca(product) -> byStage/total/perWear; hotspots; cutsPerWear; averageCut
@@ -23,6 +23,7 @@ src/lib/        PURE engine, no React, no fetch:
   perceivedValue.ts scorePerceivedValue -> PB, PS, PV with a formula string per term; equationText
   recommend.ts    evaluateLevers (each alone) + recommend (greedy bundle under price JND)
   critiqueLoop.ts runCritiqueLoop(critic injected) + offlineCritic + applyObjections
+  sources.ts      usedSources(product), placeholderCategories, citation: provenance for the UI
   engine.test.ts  hand-calculated fixture + behaviour tests
 src/components/ React UI (ProductForm, ImpactPanel, LeverTable, RecommendationPanel, CritiquePanel)
 server/         Express API. index.ts (/api/health, /api/critique), claudeCritic.ts (Anthropic SDK)
@@ -39,6 +40,7 @@ server/         Express API. index.ts (/api/health, /api/critique), claudeCritic
 - Run `npm test` and `npm run typecheck` before calling a change done.
 
 ## Current placeholders (replace in order, see docs/ROADMAP.md)
-1. Factors in `src/data/factors.ts` are rounded literature-style estimates, not a database.
+1. Some factors in `src/data/factors.ts` are still `source: "placeholder"` (dye, packaging, laundry, most fibres'
+   non-climate categories). Material factors are cradle-to-fibre-gate; spinning/knitting are modelled as electricity.
 2. Lever noticeability scores and segment weights are guesses; JND research is not wired in yet.
 3. Eco "impact cut" is an equal-weighted average of 6 categories, a stand-in for the EF 3.1 single score.
