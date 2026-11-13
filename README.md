@@ -1,9 +1,10 @@
 # Redesign Lab
 
-Screening-level life cycle assessment plus a perceived-value redesign engine for physical products
-(apparel and footwear).
+Screening-level life cycle assessment plus a perceived-value redesign engine for physical products:
+apparel, home textiles, footwear, bags & accessories, furniture, and packaged goods.
 
-Enter a product → see its impact across the 16 EF 3.1 categories and every life cycle stage, with the
+Enter a product (or upload a spec sheet, bill of materials or LCA report and let Claude fill the form,
+with every value quoted from the file) → see its impact across the 16 EF 3.1 categories and every life cycle stage, with the
 source behind each factor → see every redesign lever scored as perceived benefit − perceived sacrifice →
 get a recommended bundle with the full equation → stress-test it with a panel of customer and business
 personas (Claude, or an offline critic) → save, compare and export the result.

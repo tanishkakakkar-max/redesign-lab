@@ -1,6 +1,7 @@
 // Apparel: the original Redesign Lab model, unchanged (roadmap step 7 only moved it here).
 
 import { EXAMPLE_TEE } from "../../data/example.js";
+import { EXAMPLE_DUVET } from "../../data/examplesMore.js";
 import { APPAREL_STAGES, DYE, GRID, KNITTING, LAUNDRY, MATERIALS, SPINNING } from "../../data/factors.js";
 import { LEVERS } from "../levers.js";
 import type { UsedSource } from "../sources.js";
@@ -12,6 +13,7 @@ export const apparel: CategoryDef<ApparelProduct> = {
   id: "apparel",
   name: "Apparel",
   unit: "garment",
+  useNoun: "wear",
   stages: APPAREL_STAGES,
   example: EXAMPLE_TEE,
   massKg: (p) => p.weightKg,
@@ -80,5 +82,18 @@ export const apparel: CategoryDef<ApparelProduct> = {
       `Materials: ${p.materials.map((m) => `${m.percent}% ${MATERIALS[m.material].name}`).join(", ")}. Dye: ${DYE[p.dye].name}. Cutting waste ${Math.round(p.cuttingWaste * 100)}%. Cut & sew ${p.cutSewKwh} kWh.`,
       `${p.expectedWears} wears, ${p.wearsPerWash} per wash at ${p.washTempC} °C${p.tumbleDry ? ", tumble dried" : ", line dried"}.`,
     ];
+  },
+};
+
+/** Home textiles (bedding, towels, curtains): the textile model, used per night or use. */
+export const homeTextiles: CategoryDef<ApparelProduct> = {
+  ...apparel,
+  id: "home-textiles",
+  name: "Home textiles",
+  unit: "item",
+  useNoun: "use",
+  example: EXAMPLE_DUVET,
+  describe(p) {
+    return apparel.describe(p).map((l) => l.replace(" g garment,", " g item,").replace(" wears, ", " uses, ").replace(" per wash ", " uses per wash "));
   },
 };

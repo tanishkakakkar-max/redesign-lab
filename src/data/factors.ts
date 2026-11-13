@@ -28,6 +28,7 @@ export interface SourceRef {
 export const isPlaceholder = (s: SourceRef) => s.source === PLACEHOLDER;
 
 const placeholder = (note?: string): SourceRef => ({ source: PLACEHOLDER, year: null, note });
+export const placeholderRef = placeholder;
 
 /** Inventory indicators, in source units. EF 3.1 categories are in ef.ts. */
 export const INDICATORS: { key: InventoryKey; name: string; unit: string; decimals: number }[] = [
@@ -218,6 +219,9 @@ export const PACKAGING: Record<PackKey, Inventory & SourceRef & { name: string }
   paper: { name: "Recycled paper mailer", co2: 0.04, water: 1.5, land: 0.03, eutro: 0.03, tox: 0.05, fossil: 0.5, ...placeholder() },
   box:   { name: "Shoebox, virgin board + tissue", co2: 0.30, water: 6, land: 0.25, eutro: 0.15, tox: 0.1, fossil: 4.0, ...placeholder() },
   rbox:  { name: "Shoebox, recycled board", co2: 0.16, water: 3, land: 0.05, eutro: 0.08, tox: 0.06, fossil: 2.2, ...placeholder() },
+  carton:  { name: "Shipping carton + protective foam", co2: 1.6, water: 30, land: 1.2, eutro: 0.8, tox: 0.6, fossil: 20, ...placeholder("Sized for a flat-pack chair.") },
+  rcarton: { name: "Recycled carton, moulded-pulp corners", co2: 0.8, water: 15, land: 0.2, eutro: 0.4, tox: 0.3, fossil: 9, ...placeholder() },
+  shrink:  { name: "Shrink-wrap / multipack film (per unit share)", co2: 0.01, water: 0.05, land: 0, eutro: 0.005, tox: 0.02, fossil: 0.25, ...placeholder() },
   none:  { name: "None",                  co2: 0,    water: 0,   land: 0,    eutro: 0,    tox: 0,    fossil: 0,   source: "n/a", year: null },
 };
 

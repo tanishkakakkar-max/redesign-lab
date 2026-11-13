@@ -293,7 +293,7 @@ function Final({ f, status, reason, critic }: { f: FinalOutput; status: string; 
       <p className="hint">{reason}{critic ? ` · Critic: ${critic}` : ""}</p>
 
       <h3 className="mt">1. Final redesign</h3>
-      <p>{f.finalRedesign.levers.join(" · ") || "No levers (baseline)"}. Price {f.finalRedesign.priceChangePct >= 0 ? "+" : ""}{f.finalRedesign.priceChangePct.toFixed(1)}% (${f.finalRedesign.newPrice.toFixed(2)}), impact {signedPct(f.finalRedesign.impactCut)} per wear.</p>
+      <p>{f.finalRedesign.levers.join(" · ") || "No levers (baseline)"}. Price {f.finalRedesign.priceChangePct >= 0 ? "+" : ""}{f.finalRedesign.priceChangePct.toFixed(1)}% (${f.finalRedesign.newPrice.toFixed(2)}), impact {signedPct(f.finalRedesign.impactCut)} per use.</p>
 
       <h3 className="mt">2. Final change table</h3>
       <ChangeTable rows={f.changeTable} />

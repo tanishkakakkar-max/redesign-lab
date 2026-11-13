@@ -1,6 +1,7 @@
 # Redesign Lab
 
-Web app where a product manager enters an existing physical product (apparel or footwear), gets a
+Web app where a product manager enters an existing physical product (apparel, home textiles, footwear,
+bags, furniture or packaged goods), or uploads a spec sheet / BOM / LCA report to fill it in, gets a
 screening-level cradle-to-grave LCA, and receives the redesign with the best perceived value,
 shown as a full equation: **PV = perceived benefit (PB) − perceived sacrifice (PS)**.
 
@@ -19,14 +20,18 @@ screening-level and unverified. Never present results as ISO-verified.
 src/data/       factors.ts (sourced factors: source/year/url per factor; fibres, soles, adhesives, grid, freight)
                 ef.ts (16 EF categories, characterise(), normalisation + weights)
                 personas.ts (the five critique roles, adapted per category and segment)
-                segments.ts (PV weights), example.ts (tee fixture), exampleShoe.ts (sneaker fixture)
+                components.ts (bill-of-materials components: metals, woods, foams, plastics, glass, board, contents)
+                segments.ts (PV weights), example.ts (tee), exampleShoe.ts (sneaker), examplesMore.ts (duvet, tote,
+                chair, bottled drink)
 src/lib/        PURE engine, no React, no fetch:
-  types.ts        shared types. Product = ApparelProduct | FootwearProduct (no category = apparel)
+  types.ts        shared types. Product = ApparelProduct (apparel, home-textiles) | FootwearProduct | BomProduct
+                  (bags, furniture, packaged); no category = apparel. isTextile / isFootwear / isBom
   categories/     CategoryDef per product category: stages, example, inventory model, levers, sources, describe
-                  apparel.ts, footwear.ts, shared.ts (electricity, freight, packaging, EOL), index.ts (categoryOf, leversFor)
+                  apparel.ts (+ homeTextiles), footwear.ts, bom.ts (bags, furniture, packaged: one parts-list model,
+                  category-specific stages), shared.ts (electricity, freight, packaging, EOL), index.ts (categoryOf, leversFor)
   lca.ts          calculateLca(product) -> category inventory (6 source-unit indicators) + 16 EF categories;
                   singleScore, impactCut(after, before, metric) — EF single score (default) or legacy 6-indicator average
-  levers.ts       apparel LEVERS + GENERIC_LEVERS; VARIANTS/buildVariant; conflicts. footwearLevers.ts for shoes.
+  levers.ts       apparel LEVERS + GENERIC_LEVERS; VARIANTS/buildVariant; conflicts. footwearLevers.ts, bomLevers.ts.
                   Each lever is a pure function Product -> Product (+ price %, noticeability 0–3), guarded by category.
   perceivedValue.ts scorePerceivedValue -> PB, PS, PV with a formula string per term; equationText
   recommend.ts    evaluateLevers (each alone) + recommend (greedy bundle under price JND)
@@ -37,6 +42,7 @@ src/lib/        PURE engine, no React, no fetch:
   changeTable.ts  the skill's JND change table + jndCheck; ASSUMED_JND thresholds where no research is cited
   sources.ts      usedSources(product), placeholderCategories, efQuality: provenance for the UI
   edits.ts        ProductEdit DSL (ops per category) + ideaToLever: AI ideas become levers only as validated edits
+  extract.ts      fieldSpecs per category, validateExtraction (quotes must appear in the file's text), applyExtraction
   report.ts       buildReport: full JSON report (inputs, LCA by stage, equation, critique, sources)
   retrieval.ts    chunkPages + BM25 search over research/index.json; citationMatches
   citations.ts    applyCitations / applyThresholdCitations: cited values replace assumed ones (never mutate)
@@ -46,7 +52,7 @@ src/components/ React UI (ProductForm, ImpactPanel, LeverTable, BrainstormPanel,
 server/         claude.ts = askClaude() (max_tokens/effort/stop-reason handling for every Claude call)
                 Express API. app.ts = createApp() with all routes (/api/health, /api/critique, /api/brainstorm,
                 /api/designs, /api/research/*), optional ACCESS_CODE gate; index.ts = local listener + dist/
-  claudeCritic.ts (Anthropic SDK), brainstorm.ts, storage.ts (Supabase REST if SUPABASE_* set, else server/.data)
+  claudeCritic.ts (Anthropic SDK), brainstorm.ts, extract.ts (/api/extract: PDF/CSV/text/image → form values), storage.ts (Supabase REST if SUPABASE_* set, else server/.data)
   research/       indexer.ts, store.ts (index + citations.json), propose.ts (cited value from Claude)
 api/index.ts    Vercel serverless entry (exports createApp()); vercel.json rewrites /api/* to it
 supabase/       schema.sql (products, runs, critique_logs)
@@ -79,7 +85,8 @@ categories must keep passing their hand-calculated tests.
 - Keep `src/lib` pure and framework-free so it can move behind an API or be swapped for Brightway.
 - Levers must never mutate their input (there is a test). Always recalculate the LCA; never estimate a lever's effect.
 - Every PV term must carry a human-readable `formula` so the UI can show where the number came from.
-- Functional unit is **one wear**. Compare designs per wear, not per unit.
+- Functional unit is **one use** (CategoryDef.useNoun: wear, use, day of use, serving). Compare designs per use,
+  not per unit. The engine still calls the field expectedWears / perWear.
 - The Anthropic key and the Supabase service-role key live only in `.env` on the server. Never import the SDK in `src/`.
 - Claude output is untrusted: validate it (`validate()` in claudeCritic.ts, `validateProposal()` in research/propose.ts,
   `ideaToLever()` in edits.ts) before it touches scores. Citations must match a retrieved passage; quotes must appear in it.
@@ -89,7 +96,8 @@ categories must keep passing their hand-calculated tests.
 ## Current placeholders (replace in order, see docs/ROADMAP.md)
 1. Some factors in `src/data/factors.ts` are still `source: "placeholder"` (dye, packaging, laundry, most fibres'
    non-climate categories, and nearly all footwear factors). Material factors are cradle-to-fibre-gate;
-   spinning/knitting are modelled as electricity. Footwear assembly energy is calibrated so the example sneaker
+   spinning/knitting are modelled as electricity. Every bill-of-materials component (components.ts) is a
+   placeholder. Footwear assembly energy is calibrated so the example sneaker
    lands near Cheah et al. (2013), 14 ± 2.7 kg CO₂e per pair.
 2. Noticeability scores and thresholds are "assumed" until a citation is saved (Research evidence panel).
    No papers are in research/ yet. Segment weights are still guesses.

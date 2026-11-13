@@ -1,4 +1,5 @@
 import { EF_CATEGORIES, EF_GROUPS } from "../data/ef";
+import { categoryOf } from "../lib/categories";
 import { averageCut, cutsPerWear, singleScoreCut } from "../lib/lca";
 import { equationText } from "../lib/perceivedValue";
 import type { LcaResult, Product, PvSettings, Recommendation, Segment } from "../lib/types";
@@ -24,6 +25,7 @@ export function RecommendationPanel({ product, base, rec, segment, settings }: {
 }
 
 function Body({ product, base, rec, segment, settings }: { product: Product; base: LcaResult; rec: Recommendation; segment: Segment; settings: PvSettings }) {
+  const noun = categoryOf(product).useNoun;
   const cuts = cutsPerWear(rec.result, base);
   return (
     <>
@@ -32,12 +34,12 @@ function Body({ product, base, rec, segment, settings }: { product: Product; bas
         {rec.levers.map((l) => l.name + (rec.justifiedOverJnd.includes(l.id) ? " (crosses price JND, justified by value)" : "")).join(" · ")}
       </h3>
       <div className="verdict">
-        <span><b className="good">{signedPct(rec.impactCut)}</b> <span className="hint">{settings.impactMetric === "average" ? "average impact" : "EF single score"} per wear</span></span>
+        <span><b className="good">{signedPct(rec.impactCut)}</b> <span className="hint">{settings.impactMetric === "average" ? "average impact" : "EF single score"} per {noun}</span></span>
         <span><b>{signed(rec.score.value)}</b> <span className="hint">perceived value</span></span>
         <span><b>${rec.newPrice.toFixed(2)}</b> <span className="hint">new price ({rec.pricePct >= 0 ? "+" : ""}{rec.pricePct.toFixed(1)}% from ${product.retailPrice.toFixed(2)})</span></span>
       </div>
       <p className="hint">
-        EF single score {signedPct(singleScoreCut(rec.result, base))} per wear · legacy 6-indicator average {signedPct(averageCut(rec.result, base))}.
+        EF single score {signedPct(singleScoreCut(rec.result, base))} per {noun} · legacy 6-indicator average {signedPct(averageCut(rec.result, base))}.
         Perceived value uses the {settings.impactMetric === "average" ? "legacy average" : "EF single score"}.
       </p>
       {EF_GROUPS.map((g) => (
@@ -47,7 +49,7 @@ function Body({ product, base, rec, segment, settings }: { product: Product; bas
             {EF_CATEGORIES.filter((c) => c.group === g).map((c) => (
               <div className="cmp" key={c.key}>
                 <div className="k">{c.name}{c.basis === "proxy" ? " (proxy)" : ""}</div>
-                <div className={`v ${cuts[c.key] >= 0 ? "good" : "bad"}`}>{signedPct(cuts[c.key])} <span className="hint">per wear</span></div>
+                <div className={`v ${cuts[c.key] >= 0 ? "good" : "bad"}`}>{signedPct(cuts[c.key])} <span className="hint">per {noun}</span></div>
               </div>
             ))}
           </div>

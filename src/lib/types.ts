@@ -15,7 +15,10 @@ export type Impacts = Record<CategoryKey, number>;
 
 /** Life cycle stage id. Each product category defines its own stages (src/lib/categories). */
 export type StageKey = string;
-export type ProductCategory = "apparel" | "footwear";
+export type ProductCategory = "apparel" | "home-textiles" | "footwear" | "bags" | "furniture" | "packaged";
+/** Categories modelled as a bill of materials (parts by weight). */
+export type BomCategory = "bags" | "furniture" | "packaged";
+export const BOM_CATEGORIES: BomCategory[] = ["bags", "furniture", "packaged"];
 
 export type MaterialKey =
   | "cotton" | "ocotton" | "rcotton" | "poly" | "rpet" | "nylon" | "rnylon"
@@ -25,7 +28,16 @@ export type MaterialKey =
 /** Footwear sole and midsole compounds. */
 export type SoleKey = "srubber" | "nrubber" | "rrubber" | "eva" | "beva" | "tpu";
 export type DyeKey = "conv" | "low" | "none";
-export type PackKey = "poly" | "paper" | "box" | "rbox" | "none";
+export type PackKey = "poly" | "paper" | "box" | "rbox" | "carton" | "rcarton" | "shrink" | "none";
+
+/** Bill-of-materials components that are not fibres (fibres reuse MaterialKey). */
+export type NonTextileComponent =
+  | "steel" | "rsteel" | "stainless" | "aluminium" | "raluminium" | "zinc" | "brass"
+  | "softwood" | "hardwood" | "plywood" | "particleboard" | "mdf"
+  | "pufoam" | "latex"
+  | "pet" | "rpetpack" | "hdpe" | "pp" | "rpp" | "glass" | "rglass" | "board" | "rboard"
+  | "beverage" | "personalcare" | "food";
+export type ComponentKey = MaterialKey | NonTextileComponent;
 export type AdhesiveKey = "solvent" | "water";
 export type TransportMode = "sea" | "truck" | "rail" | "air";
 export type WashTemp = 30 | 40 | 60;
@@ -33,6 +45,8 @@ export type WashTemp = 30 | 40 | 60;
 export interface MaterialLine { material: MaterialKey; percent: number }
 export interface SoleLine { material: SoleKey; percent: number }
 export interface TransportLeg { mode: TransportMode; km: number }
+/** One part of a bill of materials, by weight. */
+export interface BomLine { part: string; component: ComponentKey; kg: number }
 
 /** Inputs every product category shares. */
 export interface BaseProduct {
@@ -44,7 +58,7 @@ export interface BaseProduct {
   factoryCountry: string;
   packaging: PackKey;
   transport: TransportLeg[];
-  /** Functional unit is one wear (one day worn). */
+  /** Functional unit is one use: one wear, one night, one day of use, one serving (see CategoryDef.useNoun). */
   expectedWears: number;
   useCountry: string;
   /** 0–1 shares; remainder is reuse/recycling */
@@ -52,9 +66,12 @@ export interface BaseProduct {
   eolIncineration: number;
 }
 
-/** A garment. `category` may be missing on designs saved before roadmap step 7. */
+/**
+ * A textile product: a garment ("apparel") or a home textile ("home-textiles": bedding, towels,
+ * curtains). Same model. `category` may be missing on designs saved before roadmap step 7.
+ */
 export interface ApparelProduct extends BaseProduct {
-  category?: "apparel";
+  category?: "apparel" | "home-textiles";
   weightKg: number;
   materials: MaterialLine[];
   dye: DyeKey;
@@ -76,11 +93,26 @@ export interface FootwearProduct extends BaseProduct {
   adhesive: { type: AdhesiveKey; kg: number };
 }
 
+/** A product described as a bill of materials: bags, furniture, packaged goods. */
+export interface BomProduct extends BaseProduct {
+  category: BomCategory;
+  parts: BomLine[];
+  /** Manufacturing / assembly / filling electricity per unit, kWh. */
+  processKwh: number;
+  /** 0–0.9, share of material lost in manufacturing. */
+  scrap: number;
+}
+
 /** Everything a product manager enters about one existing product. */
-export type Product = ApparelProduct | FootwearProduct;
+export type Product = ApparelProduct | FootwearProduct | BomProduct;
 
 export const isFootwear = (p: Product): p is FootwearProduct => p.category === "footwear";
-export const isApparel = (p: Product): p is ApparelProduct => p.category === undefined || p.category === "apparel";
+export const isBom = (p: Product): p is BomProduct => BOM_CATEGORIES.includes(p.category as BomCategory);
+/** Textile model: apparel (including designs saved without a category) and home textiles. */
+export const isTextile = (p: Product): p is ApparelProduct =>
+  p.category === undefined || p.category === "apparel" || p.category === "home-textiles";
+/** Kept for older call sites: same as isTextile. */
+export const isApparel = isTextile;
 
 export interface LcaResult {
   /** EF 3.1 categories */

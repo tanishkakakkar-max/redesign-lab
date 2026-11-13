@@ -20,6 +20,7 @@ import { DIMENSION_QUERIES, THRESHOLD_QUERIES } from "../src/lib/retrieval.js";
 import type { PerceptionDim, Product } from "../src/lib/types.js";
 import { proposeWithClaude, type Target } from "./research/propose.js";
 import { brainstorm } from "./brainstorm.js";
+import { extractFromFile } from "./extract.js";
 import { checkDesignInput, createStore, type DesignInput, isProductShape } from "./storage.js";
 import { type CitationStore, type CitedValue, getIndex, getRetriever, isIndexedPage, loadCitations, loadIndex, saveCitations } from "./research/store.js";
 
@@ -39,7 +40,10 @@ function requireAccess(req: Request, res: Response, next: NextFunction) {
 export function createApp() {
   const app = express();
     app.disable("x-powered-by");
-  app.use(express.json({ limit: "1mb" }));
+  // Uploads (/api/extract) carry a base64 file; everything else stays small.
+  const smallJson = express.json({ limit: "1mb" });
+  const uploadJson = express.json({ limit: "6mb" });
+  app.use((req, res, next) => (req.path === "/api/extract" ? uploadJson : smallJson)(req, res, next));
 
   const hasKey = Boolean(process.env.ANTHROPIC_API_KEY);
   loadIndex();
@@ -146,6 +150,20 @@ export function createApp() {
     } catch (err) {
       console.error("[propose] failed:", err);
       res.json({ hits, proposal: null, note: "Claude call failed; showing passages only." });
+    }
+  });
+
+  /** Read an uploaded file (spec sheet, BOM, LCA report) and return validated values for the form. */
+  app.post("/api/extract", requireAccess, async (req, res) => {
+    if (!hasKey) { res.status(503).json({ error: "Reading files needs ANTHROPIC_API_KEY on the server." }); return; }
+    const { fileName, mediaType, data, category } = (req.body ?? {}) as { fileName?: string; mediaType?: string; data?: string; category?: string };
+    try {
+      res.json(await extractFromFile({ fileName: String(fileName ?? "file"), mediaType: String(mediaType ?? ""), data: String(data ?? ""), category: String(category ?? "apparel") }));
+    } catch (err) {
+      const e = err as Error & { userFacing?: boolean };
+      if (e.userFacing) { res.status(400).json({ error: e.message }); return; }
+      console.error("[extract] failed:", err);
+      res.status(502).json({ error: "Couldn't read that file. Try again, or try a PDF or CSV export." });
     }
   });
 

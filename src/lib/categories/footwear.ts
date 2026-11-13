@@ -25,6 +25,7 @@ export const footwear: CategoryDef<FootwearProduct> = {
   id: "footwear",
   name: "Footwear",
   unit: "pair",
+  useNoun: "wear",
   stages: STAGES,
   example: EXAMPLE_SNEAKER,
   massKg: mass,

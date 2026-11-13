@@ -2,9 +2,11 @@
 // is only accepted if it can be expressed as a list of these edits; it then becomes an ordinary
 // Lever whose effect comes from a real LCA, never from the model's estimate. Pure.
 
+import { COMPONENTS } from "../data/components.js";
 import { ADHESIVES, DYE, GRID, MATERIALS, PACKAGING, SOLES, TRANSPORT } from "../data/factors.js";
 import {
-  type AdhesiveKey, type ApparelProduct, type DyeKey, type FootwearProduct, isFootwear, type Lever, type MaterialKey,
+  type AdhesiveKey, type ApparelProduct, type BomLine, type BomProduct, type ComponentKey, type DyeKey, type FootwearProduct,
+  isBom, isFootwear, isTextile, type Lever, type MaterialKey,
   type MaterialLine, type PackKey, type PerceptionDim, type Product, type ProductCategory, type SoleKey, type SoleLine,
   type TransportMode, type WashTemp,
 } from "./types.js";
@@ -36,7 +38,14 @@ export type ProductEdit =
   | { op: "setAdhesive"; type: AdhesiveKey }
   | { op: "scaleAssemblyKwh"; pct: number }
   | { op: "scaleUpperWeight"; pct: number }
-  | { op: "scaleSoleWeight"; pct: number };
+  | { op: "scaleSoleWeight"; pct: number }
+  // ---- bags, furniture, packaged goods (bill of materials) ----
+  /** Move `sharePct`% of the ORIGINAL kg of every part made of `from` to `to`. */
+  | { op: "swapComponent"; from: ComponentKey; to: ComponentKey; sharePct: number }
+  /** Change the weight of every part made of `component` by `pct`%. */
+  | { op: "scaleComponentKg"; component: ComponentKey; pct: number }
+  | { op: "scaleProcessKwh"; pct: number }
+  | { op: "setScrap"; pct: number };
 
 export interface Idea {
   name: string;
@@ -49,18 +58,24 @@ export interface Idea {
 }
 
 const COMMON_OPS = ["setPackaging", "scaleWears", "setFactoryCountry", "replaceTransportMode"] as const;
+const BOM_OPS = [...COMMON_OPS, "swapComponent", "scaleComponentKg", "scaleProcessKwh", "setScrap"];
 /** Edit operations allowed for each product category. */
 export const OPS_BY_CATEGORY: Record<ProductCategory, readonly string[]> = {
   apparel: [...COMMON_OPS, "swapMaterial", "setDye", "scaleWeight", "setCuttingWaste", "scaleCutSewKwh", "setWashTemp", "setTumbleDry", "setWearsPerWash"],
   footwear: [...COMMON_OPS, "swapUpperMaterial", "swapSoleMaterial", "setAdhesive", "scaleAssemblyKwh", "scaleUpperWeight", "scaleSoleWeight"],
+  "home-textiles": [],
+  bags: BOM_OPS,
+  furniture: BOM_OPS,
+  packaged: BOM_OPS,
 };
+OPS_BY_CATEGORY["home-textiles"] = OPS_BY_CATEGORY.apparel;
 export const EDIT_OPS = [...new Set(Object.values(OPS_BY_CATEGORY).flat())];
 
 const DIMS: PerceptionDim[] = ["price", "quality", "look", "convenience", "eco", "longevity", "feel"];
 const has = <T extends string>(obj: Record<string, unknown>, k: unknown): k is T => typeof k === "string" && k in obj;
 const num = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 const pctOk = (v: unknown, lo: number, hi: number, label = "pct") => (num(v, lo, hi) && v !== 0 ? null : `${label} must be ${lo}…${hi} and non-zero`);
-const categoryId = (p: Product): ProductCategory => (isFootwear(p) ? "footwear" : "apparel");
+const categoryId = (p: Product): ProductCategory => p.category ?? "apparel";
 
 function checkSwap(x: Record<string, unknown>, lines: { material: string; percent: number }[], table: Record<string, { name: string }>, part: string): string | null {
   if (!has(table, x.from) || !has(table, x.to)) return `${part} material not in the factor database`;
@@ -83,7 +98,18 @@ export function checkEdit(e: unknown, p: Product): string | null {
       if (!has(TRANSPORT, x.from) || !has(TRANSPORT, x.to) || x.from === x.to) return "invalid transport modes";
       return p.transport.some((l) => l.mode === x.from) ? null : `product has no ${String(x.from)} leg`;
   }
-  if (!isFootwear(p)) {
+  if (isBom(p)) {
+    const parts = p.parts.map((l) => ({ material: l.component as string, percent: l.kg }));
+    switch (x.op) {
+      case "swapComponent": return checkSwap(x, parts, COMPONENTS, "product");
+      case "scaleComponentKg":
+        if (!has(COMPONENTS, x.component)) return "component not in the factor database";
+        if (!p.parts.some((l) => l.component === x.component && l.kg > 0)) return `product has no ${COMPONENTS[x.component as ComponentKey].name}`;
+        return pctOk(x.pct, -60, 100);
+      case "scaleProcessKwh": return pctOk(x.pct, -80, 100);
+      case "setScrap": return num(x.pct, 0, 60) ? null : "pct must be 0–60";
+    }
+  } else if (isTextile(p)) {
     switch (x.op) {
       case "swapMaterial": return checkSwap(x, p.materials, MATERIALS, "product");
       case "setDye": return has(DYE, x.dye) ? (x.dye === p.dye ? "dye is already that" : null) : "unknown dye process";
@@ -94,7 +120,7 @@ export function checkEdit(e: unknown, p: Product): string | null {
       case "setTumbleDry": return typeof x.value === "boolean" ? null : "value must be true or false";
       case "setWearsPerWash": return num(x.value, 1, 10) ? null : "value must be 1–10";
     }
-  } else {
+  } else if (isFootwear(p)) {
     switch (x.op) {
       case "swapUpperMaterial": return checkSwap(x, p.upper.materials, MATERIALS, "upper");
       case "swapSoleMaterial": return checkSwap(x, p.sole.materials, SOLES, "sole");
@@ -131,8 +157,9 @@ export function applyEdits(p: Product, edits: ProductEdit[]): Product {
       case "setFactoryCountry": q.factoryCountry = e.country; continue;
       case "replaceTransportMode": q.transport = q.transport.map((l) => (l.mode === e.from ? { ...l, mode: e.to } : l)); continue;
     }
-    if (!isFootwear(q)) applyApparel(q, p as ApparelProduct, e);
-    else applyFootwear(q, p as FootwearProduct, e);
+    if (isBom(q)) applyBom(q, p as BomProduct, e);
+    else if (isFootwear(q)) applyFootwear(q, p as FootwearProduct, e);
+    else applyApparel(q, p as ApparelProduct, e);
   }
   return q;
 }
@@ -158,6 +185,27 @@ function applyFootwear(q: FootwearProduct, p: FootwearProduct, e: ProductEdit): 
     case "scaleAssemblyKwh": q.assemblyKwh = q.assemblyKwh * (1 + e.pct / 100); break;
     case "scaleUpperWeight": q.upper.weightKg = q.upper.weightKg * (1 + e.pct / 100); break;
     case "scaleSoleWeight": q.sole.weightKg = q.sole.weightKg * (1 + e.pct / 100); break;
+  }
+}
+
+function applyBom(q: BomProduct, p: BomProduct, e: ProductEdit): void {
+  switch (e.op) {
+    case "swapComponent": {
+      // Split every part made of `from`: sharePct of its ORIGINAL kg becomes `to`.
+      const out: BomLine[] = [];
+      for (const l of q.parts) {
+        if (l.component !== e.from) { out.push(l); continue; }
+        const orig = p.parts.find((x) => x.part === l.part && x.component === e.from)?.kg ?? l.kg;
+        const moved = Math.min(l.kg, orig * e.sharePct / 100);
+        if (l.kg - moved > 1e-9) out.push({ ...l, kg: l.kg - moved });
+        out.push({ part: l.part, component: e.to, kg: moved });
+      }
+      q.parts = out;
+      break;
+    }
+    case "scaleComponentKg": q.parts = q.parts.map((l) => (l.component === e.component ? { ...l, kg: l.kg * (1 + e.pct / 100) } : l)); break;
+    case "scaleProcessKwh": q.processKwh = q.processKwh * (1 + e.pct / 100); break;
+    case "setScrap": q.scrap = e.pct / 100; break;
   }
 }
 
@@ -233,5 +281,9 @@ export function describeEdit(e: ProductEdit): string {
     case "scaleAssemblyKwh": return `assembly energy ${e.pct > 0 ? "+" : ""}${e.pct}%`;
     case "scaleUpperWeight": return `upper weight ${e.pct > 0 ? "+" : ""}${e.pct}%`;
     case "scaleSoleWeight": return `sole weight ${e.pct > 0 ? "+" : ""}${e.pct}%`;
+    case "swapComponent": return `${e.sharePct}% of ${COMPONENTS[e.from].name} → ${COMPONENTS[e.to].name}`;
+    case "scaleComponentKg": return `${COMPONENTS[e.component].name} weight ${e.pct > 0 ? "+" : ""}${e.pct}%`;
+    case "scaleProcessKwh": return `process energy ${e.pct > 0 ? "+" : ""}${e.pct}%`;
+    case "setScrap": return `scrap ${e.pct}%`;
   }
 }

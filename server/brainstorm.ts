@@ -6,9 +6,10 @@ import { askClaude, extractJson } from "./claude.js";
 import { EF_CATEGORIES } from "../src/data/ef.js";
 import { ADHESIVES, DYE, GRID, MATERIALS, PACKAGING, SOLES, TRANSPORT } from "../src/data/factors.js";
 import { categoryOf } from "../src/lib/categories/index.js";
+import { COMPONENTS } from "../src/data/components.js";
 import { ideaToLever, OPS_BY_CATEGORY } from "../src/lib/edits.js";
 import { calculateLca, hotspots, stagesOf, weightedScores } from "../src/lib/lca.js";
-import type { Product } from "../src/lib/types.js";
+import { isBom, type Product } from "../src/lib/types.js";
 
 /** One line of documentation per edit operation, shown to Claude for the product's category. */
 const OP_DOCS: Record<string, string> = {
@@ -30,6 +31,10 @@ const OP_DOCS: Record<string, string> = {
   scaleAssemblyKwh: '{"op":"scaleAssemblyKwh","pct":-80..100}   assembly electricity per pair',
   scaleUpperWeight: '{"op":"scaleUpperWeight","pct":-40..40}',
   scaleSoleWeight: '{"op":"scaleSoleWeight","pct":-40..40}',
+  swapComponent: '{"op":"swapComponent","from":COMPONENT,"to":COMPONENT,"sharePct":1-100}   move that share of the ORIGINAL kg of every part made of one material to another',
+  scaleComponentKg: '{"op":"scaleComponentKg","component":COMPONENT,"pct":-60..100}   change the weight of every part made of that material',
+  scaleProcessKwh: '{"op":"scaleProcessKwh","pct":-80..100}   manufacturing / filling electricity per unit',
+  setScrap: '{"op":"setScrap","pct":0-60}   absolute material scrap %',
 };
 
 function systemPrompt(product: Product): string {
@@ -74,6 +79,7 @@ export async function brainstorm(product: Product, existing: { id: string; name:
       materials: Object.fromEntries(Object.entries(MATERIALS).map(([k, m]) => [k, m.name])),
       ...(categoryOf(product).id === "footwear"
         ? { soles: Object.fromEntries(Object.entries(SOLES).map(([k, m]) => [k, m.name])), adhesives: Object.keys(ADHESIVES) }
+        : isBom(product) ? { components: Object.fromEntries(Object.entries(COMPONENTS).map(([k, m]) => [k, m.name])) }
         : { dyes: Object.keys(DYE) }),
       packaging: Object.keys(PACKAGING), countries: Object.keys(GRID), transportModes: Object.keys(TRANSPORT),
     },

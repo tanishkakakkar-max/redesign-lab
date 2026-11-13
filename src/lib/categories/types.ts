@@ -10,6 +10,8 @@ export interface CategoryDef<P extends Product = Product> {
   name: string;
   /** What one product is, e.g. "garment" or "pair". */
   unit: string;
+  /** The functional unit's noun: "wear", "use", "day of use", "serving". */
+  useNoun: string;
   stages: { key: string; name: string }[];
   /** Prefills the form and anchors the tests. */
   example: P;

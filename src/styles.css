@@ -44,6 +44,15 @@ input, select { font: inherit; font-size: 14px; color: var(--ink); background: v
 input[type="number"] { font-family: var(--mono); font-size: 13px; }
 input[type="radio"] { width: auto; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.upload { background: var(--soft); }
+.filepick { display: inline-block; cursor: pointer; }
+.filepick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.filepick:focus-within .btn { outline: 2px solid var(--accent); outline-offset: 1px; }
+.extract { display: grid; gap: 8px; }
+.found { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.found .inline, .lcafound .inline { color: var(--ink); align-items: baseline; }
+.lcafound { font-size: 13px; }
+.brow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 64px 32px; gap: 6px; align-items: center; }
 .mrow { display: grid; grid-template-columns: minmax(0, 1fr) 70px 32px; gap: 6px; align-items: center; }
 .trow { display: grid; grid-template-columns: 90px minmax(0, 1fr) 32px; gap: 6px; align-items: center; }
 .x { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 6px; height: 32px; cursor: pointer; font-size: 16px; }

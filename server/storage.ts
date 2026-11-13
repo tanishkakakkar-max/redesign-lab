@@ -51,7 +51,10 @@ export function isProductShape(p: unknown): p is Product {
     const u = x.upper as { materials?: unknown } | undefined, s = x.sole as { materials?: unknown } | undefined;
     return Array.isArray(u?.materials) && Array.isArray(s?.materials) && typeof x.assemblyKwh === "number";
   }
-  return (x.category === undefined || x.category === "apparel") && Array.isArray(x.materials) && typeof x.weightKg === "number";
+  if (x.category === "bags" || x.category === "furniture" || x.category === "packaged") {
+    return Array.isArray(x.parts) && typeof x.processKwh === "number" && typeof x.scrap === "number";
+  }
+  return (x.category === undefined || x.category === "apparel" || x.category === "home-textiles") && Array.isArray(x.materials) && typeof x.weightKg === "number";
 }
 
 /** Reject obviously malformed input before it reaches storage. */

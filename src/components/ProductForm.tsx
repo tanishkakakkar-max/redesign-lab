@@ -1,21 +1,33 @@
 import { ADHESIVES, DYE, GRID, MATERIALS, PACKAGING, SOLES, TRANSPORT } from "../data/factors";
-import { CATEGORY_DEFS } from "../lib/categories";
+import { COMPONENT_GROUPS, COMPONENTS } from "../data/components";
+import { UploadPanel } from "./UploadPanel";
+import { CATEGORY_DEFS, categoryOf } from "../lib/categories";
 import {
-  type AdhesiveKey, type ApparelProduct, type BaseProduct, type DyeKey, type FootwearProduct, isFootwear, type MaterialKey,
+  type AdhesiveKey, type ApparelProduct, type BaseProduct, type BomLine, type BomProduct, type ComponentKey, type DyeKey,
+  type FootwearProduct, isBom, isFootwear, isTextile, type MaterialKey,
   type MaterialLine, type PackKey, type Product, type ProductCategory, type SoleKey, type SoleLine, type TransportMode, type WashTemp,
 } from "../lib/types";
 
 const COUNTRIES = Object.keys(GRID).sort();
 const num = (v: string) => (v === "" ? 0 : Number(v));
 const APPAREL_MATERIALS = Object.entries(MATERIALS).filter(([, f]) => (f.use ?? "both") !== "footwear");
-const PACK_OPTIONS: Record<ProductCategory, PackKey[]> = { apparel: ["poly", "paper", "none"], footwear: ["box", "rbox", "paper", "none"] };
+const PACK_OPTIONS: Record<ProductCategory, PackKey[]> = {
+  apparel: ["poly", "paper", "none"],
+  "home-textiles": ["poly", "paper", "box", "none"],
+  footwear: ["box", "rbox", "paper", "none"],
+  bags: ["poly", "paper", "box", "rbox", "none"],
+  furniture: ["carton", "rcarton", "none"],
+  packaged: ["shrink", "box", "rbox", "none"],
+};
 
 export function ProductForm({ product: p, onChange }: { product: Product; onChange: (p: Product) => void }) {
-  const category: ProductCategory = isFootwear(p) ? "footwear" : "apparel";
+  const category: ProductCategory = p.category ?? "apparel";
+  const cat = categoryOf(p);
   const setBase = <K extends keyof BaseProduct>(k: K, v: BaseProduct[K]) => onChange({ ...p, [k]: v } as Product);
 
   return (
     <form className="panel inputs" onSubmit={(e) => e.preventDefault()} autoComplete="off">
+      <UploadPanel product={p} onChange={onChange} />
       <fieldset>
         <legend>Product</legend>
         <label>Product type
@@ -28,7 +40,7 @@ export function ProductForm({ product: p, onChange }: { product: Product; onChan
           <input id="name" value={p.name} onChange={(e) => setBase("name", e.target.value)} />
         </label>
         <div className="row2">
-          {!isFootwear(p) ? (
+          {isTextile(p) ? (
             <label>Weight (g)
               <input id="weight" type="number" min={20} step={5} value={Math.round(p.weightKg * 1000)}
                 onChange={(e) => onChange({ ...p, weightKg: num(e.target.value) / 1000 })} />
@@ -43,13 +55,15 @@ export function ProductForm({ product: p, onChange }: { product: Product; onChan
           <label><input type="radio" name="mode" checked={p.inputMode === "known"} onChange={() => setBase("inputMode", "known")} />I have an LCA number</label>
         </div>
         {p.inputMode === "known" && (
-          <label>Your climate result (kg CO₂e per {isFootwear(p) ? "pair" : "unit"}, cradle-to-grave)
+          <label>Your climate result (kg CO₂e per {cat.unit}, cradle-to-grave)
             <input id="known" type="number" min={0} step={0.1} value={p.knownCo2e ?? 0} onChange={(e) => setBase("knownCo2e", num(e.target.value))} />
           </label>
         )}
       </fieldset>
 
-      {isFootwear(p) ? <FootwearFields p={p} onChange={onChange} /> : <ApparelFields p={p} onChange={onChange} />}
+      {isFootwear(p) ? <FootwearFields p={p} onChange={onChange} />
+        : isBom(p) ? <BomFields p={p} onChange={onChange} options={PACK_OPTIONS[p.category]} />
+        : <ApparelFields p={p as ApparelProduct} onChange={onChange} options={PACK_OPTIONS[category]} />}
 
       <fieldset>
         <legend>Transport legs</legend>
@@ -70,16 +84,16 @@ export function ProductForm({ product: p, onChange }: { product: Product; onChan
       <fieldset>
         <legend>Use and end of life</legend>
         <div className="row2">
-          <label>Expected wears
-            <input type="number" min={1} step={5} value={p.expectedWears} onChange={(e) => setBase("expectedWears", Math.max(1, num(e.target.value)))} />
+          <label>Expected {cat.useNoun}s
+            <input type="number" min={1} step={p.expectedWears >= 10 ? 5 : 1} value={p.expectedWears} onChange={(e) => setBase("expectedWears", Math.max(1, num(e.target.value)))} />
           </label>
-          {!isFootwear(p) ? (
-            <label>Wears per wash
+          {isTextile(p) ? (
+            <label>{cat.useNoun === "wear" ? "Wears" : "Uses"} per wash
               <input type="number" min={1} value={p.wearsPerWash} onChange={(e) => onChange({ ...p, wearsPerWash: Math.max(1, num(e.target.value)) })} />
             </label>
           ) : <span />}
         </div>
-        {!isFootwear(p) && (
+        {isTextile(p) && (
           <div className="row2">
             <label>Wash temperature
               <select value={p.washTempC} onChange={(e) => onChange({ ...p, washTempC: Number(e.target.value) as WashTemp })}>
@@ -138,7 +152,7 @@ function Lines<K extends string>({ lines, options, label, onChange, addDefault }
   );
 }
 
-function ApparelFields({ p, onChange }: { p: ApparelProduct; onChange: (p: Product) => void }) {
+function ApparelFields({ p, onChange, options }: { p: ApparelProduct; onChange: (p: Product) => void; options: PackKey[] }) {
   const set = <K extends keyof ApparelProduct>(k: K, v: ApparelProduct[K]) => onChange({ ...p, [k]: v });
   return (
     <>
@@ -169,7 +183,7 @@ function ApparelFields({ p, onChange }: { p: ApparelProduct; onChange: (p: Produ
             <input type="number" min={0} max={60} value={Math.round(p.cuttingWaste * 100)} onChange={(e) => set("cuttingWaste", num(e.target.value) / 100)} />
           </label>
         </div>
-        <Packaging p={p} options={PACK_OPTIONS.apparel} onChange={onChange} />
+        <Packaging p={p} options={options} onChange={onChange} />
       </fieldset>
     </>
   );
@@ -235,5 +249,53 @@ function Packaging({ p, options, onChange }: { p: Product; options: PackKey[]; o
         {options.map((k) => <option key={k} value={k}>{PACKAGING[k].name}</option>)}
       </select>
     </label>
+  );
+}
+
+function BomFields({ p, onChange, options }: { p: BomProduct; onChange: (p: Product) => void; options: PackKey[] }) {
+  const set = <K extends keyof BomProduct>(k: K, v: BomProduct[K]) => onChange({ ...p, [k]: v });
+  const setPart = (i: number, patch: Partial<BomLine>) => set("parts", p.parts.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const total = p.parts.reduce((a, l) => a + l.kg, 0);
+  return (
+    <>
+      <fieldset>
+        <legend>Parts (bill of materials)</legend>
+        {p.parts.map((l, i) => (
+          <div className="brow" key={i}>
+            <input aria-label={`Part ${i + 1} name`} value={l.part} onChange={(e) => setPart(i, { part: e.target.value })} />
+            <select aria-label={`Part ${i + 1} material`} value={l.component} onChange={(e) => setPart(i, { component: e.target.value as ComponentKey })}>
+              {COMPONENT_GROUPS.map((g) => (
+                <optgroup key={g.group} label={g.name}>
+                  {(Object.entries(COMPONENTS) as [ComponentKey, (typeof COMPONENTS)[ComponentKey]][]).filter(([, f]) => f.group === g.group)
+                    .map(([k, f]) => <option key={k} value={k}>{f.name}</option>)}
+                </optgroup>
+              ))}
+            </select>
+            <input type="number" min={0} step={1} aria-label={`Part ${i + 1} grams`} value={Math.round(l.kg * 1000)} onChange={(e) => setPart(i, { kg: num(e.target.value) / 1000 })} />
+            <button type="button" className="x" aria-label="Remove part" disabled={p.parts.length === 1}
+              onClick={() => set("parts", p.parts.filter((_, j) => j !== i))}>×</button>
+          </div>
+        ))}
+        <button type="button" className="add" onClick={() => set("parts", [...p.parts, { part: "New part", component: "steel", kg: 0.1 }])}>+ Add part</button>
+        <p className="hint">Name · material · grams. Total {Math.round(total * 1000).toLocaleString()} g.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Making</legend>
+        <div className="row2">
+          <label>Factory country
+            <select value={p.factoryCountry} onChange={(e) => set("factoryCountry", e.target.value)}>
+              {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </label>
+          <label>Process energy (kWh / unit)
+            <input type="number" min={0} step={0.1} value={p.processKwh} onChange={(e) => set("processKwh", num(e.target.value))} />
+          </label>
+        </div>
+        <label>Material scrap (%)
+          <input type="number" min={0} max={60} value={Math.round(p.scrap * 100)} onChange={(e) => set("scrap", num(e.target.value) / 100)} />
+        </label>
+        <Packaging p={p} options={options} onChange={onChange} />
+      </fieldset>
+    </>
   );
 }

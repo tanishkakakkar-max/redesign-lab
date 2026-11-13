@@ -13,7 +13,7 @@ export type Effort = "low" | "medium" | "high";
 export const MODEL = () => process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
 
 /** Send one system + user message and return the text. Throws a clear error if no usable text came back. */
-export async function askClaude(opts: { system: string; user: string; effort?: Effort; maxTokens?: number }): Promise<string> {
+export async function askClaude(opts: { system: string; user: string | Anthropic.ContentBlockParam[]; effort?: Effort; maxTokens?: number }): Promise<string> {
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const params = {
     model: MODEL(),

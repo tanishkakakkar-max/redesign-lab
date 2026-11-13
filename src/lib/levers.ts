@@ -4,6 +4,7 @@
 // apparel; GENERIC_LEVERS work for every category. Footwear levers: footwearLevers.ts.
 
 import { GRID } from "../data/factors.js";
+import { BOM_CONFLICTS, BOM_VARIANTS } from "./bomLevers.js";
 import { FOOTWEAR_CONFLICTS, FOOTWEAR_VARIANTS } from "./footwearLevers.js";
 import { type ApparelProduct, isApparel, type Lever, type MaterialKey, type Product } from "./types.js";
 
@@ -123,6 +124,7 @@ export function leverAmount(id: string): number | null {
 /** Levers the critic may re-propose at a different amount (roadmap step 4). */
 export const VARIANTS: VariantSpec[] = [
   ...FOOTWEAR_VARIANTS,
+  ...BOM_VARIANTS,
   { baseId: "organic-cotton", param: "share of cotton switched to organic", unit: "%", min: 10, max: 100, default: 100, build: organicCotton },
   { baseId: "recycled-cotton-blend", param: "recycled cotton share", unit: "%", min: 5, max: 60, default: 30, build: recycledCottonBlend },
   { baseId: "halve-elastane", param: "cut in elastane share", unit: "%", min: 10, max: 100, default: 50, build: reduceElastane },
@@ -210,6 +212,7 @@ export const GENERIC_LEVERS: Lever[] = LEVERS.filter((l) => l.id === "sea-freigh
 export const CONFLICTS: [string, string][] = [
   ["low-impact-dye", "undyed"],
   ...FOOTWEAR_CONFLICTS,
+  ...BOM_CONFLICTS,
 ];
 
 /** Two levers conflict if they are variants of the same base, or their bases are listed in CONFLICTS. */

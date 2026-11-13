@@ -5,8 +5,9 @@
 
 import { categoryOf } from "./categories/index.js";
 import { citationLabel, type CitationStore } from "./citations.js";
+import { COMPONENTS } from "../data/components.js";
 import { DYE, MATERIALS, PACKAGING, SOLES } from "../data/factors.js";
-import { isFootwear, type LcaResult, type Lever, type PerceptionDim, type Product, type PvScore, type PvSettings } from "./types.js";
+import { isBom, isFootwear, isTextile, type LcaResult, type Lever, type PerceptionDim, type Product, type PvScore, type PvSettings } from "./types.js";
 
 export const NO_DATA = "No data - assumption";
 
@@ -46,6 +47,7 @@ function blend(p: Product, which: "main" | "sole" = "main"): string {
       ? p.sole.materials.map((m) => `${Math.round(m.percent)}% ${SOLES[m.material].name}`).join(", ")
       : p.upper.materials.map((m) => `${Math.round(m.percent)}% ${MATERIALS[m.material].name}`).join(", ");
   }
+  if (isBom(p)) return p.parts.map((l) => `${l.part}: ${Math.round(l.kg * 1000)} g ${COMPONENTS[l.component].name}`).join(", ");
   return p.materials.map((m) => `${Math.round(m.percent)}% ${MATERIALS[m.material].name}`).join(", ");
 }
 
@@ -83,7 +85,7 @@ export function buildChangeTable(o: {
   if (q.expectedWears !== p.expectedWears) {
     const d = pct(p.expectedWears, q.expectedWears);
     rows.push({
-      key: "wears", attribute: "Expected wears", baseline: String(p.expectedWears), redesign: String(q.expectedWears), changePct: d,
+      key: "wears", attribute: `Expected ${categoryOf(p).useNoun}s`, baseline: String(p.expectedWears), redesign: String(q.expectedWears), changePct: d,
       direction: d > 0 ? "benefit" : "sacrifice", threshold: ASSUMED_JND.wears, thresholdLabel: `${ASSUMED_JND.wears}%`, source: NO_DATA, assumed: true,
       status: Math.abs(d) > ASSUMED_JND.wears ? "over" : "under",
     });
@@ -105,12 +107,14 @@ export function buildChangeTable(o: {
   const cat2 = (key: string, attribute: string, a: string, b: string, direction: ChangeRow["direction"] = "neutral") => {
     if (a !== b) rows.push({ key, attribute, baseline: a, redesign: b, changePct: null, direction, threshold: null, thresholdLabel: "see perception rows", source: "-", assumed: false, status: "n/a" });
   };
-  cat2("materials", isFootwear(p) ? "Upper materials" : "Materials", blend(p), blend(q));
+  cat2("materials", isFootwear(p) ? "Upper materials" : isBom(p) ? "Parts" : "Materials", blend(p), blend(q));
   if (isFootwear(p) && isFootwear(q)) {
     cat2("sole", "Sole compound", blend(p, "sole"), blend(q, "sole"));
     cat2("adhesive", "Adhesive", p.adhesive.type, q.adhesive.type, "invisible");
     if (Math.abs(p.assemblyKwh - q.assemblyKwh) > 1e-9) cat2("assembly", "Assembly energy", `${p.assemblyKwh} kWh`, `${Math.round(q.assemblyKwh * 10) / 10} kWh`, "invisible");
-  } else if (!isFootwear(p) && !isFootwear(q)) {
+  } else if (isBom(p) && isBom(q)) {
+    if (Math.abs(p.processKwh - q.processKwh) > 1e-9) cat2("process", "Process energy", `${p.processKwh} kWh`, `${Math.round(q.processKwh * 100) / 100} kWh`, "invisible");
+  } else if (isTextile(p) && isTextile(q)) {
     cat2("dye", "Dyeing", DYE[p.dye].name, DYE[q.dye].name);
     cat2("care", "Care instructions", `${p.washTempC} °C${p.tumbleDry ? ", tumble dry" : ", line dry"}`, `${q.washTempC} °C${q.tumbleDry ? ", tumble dry" : ", line dry"}`);
   }

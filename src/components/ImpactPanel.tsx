@@ -25,15 +25,15 @@ export function ImpactPanel({ product, result }: { product: Product; result: Lca
       <section className="panel sec" aria-labelledby="h-lca">
         <h2 id="h-lca">Life cycle impact</h2>
         <p className="lede">
-          {product.name} ({cat.name.toLowerCase()}, one {cat.unit}, {Math.round(cat.massKg(product) * 1000)} g), cradle-to-grave over {result.wears} wears. Functional unit: one wear.
+          {product.name} ({cat.name.toLowerCase()}, one {cat.unit}, {Math.round(cat.massKg(product) * 1000)} g), cradle-to-grave over {result.wears.toLocaleString()} {cat.useNoun}s. Functional unit: one {cat.useNoun}.
           {product.inputMode === "known" && " Climate is calibrated to your number; other categories are modelled."}
         </p>
         <div className="kpis">
           <div className="kpi"><b>{result.total.cc.toFixed(2)}</b><span>kg CO₂e per {cat.unit}</span></div>
-          <div className="kpi"><b>{(result.perWear.cc * 1000).toFixed(0)} g</b><span>CO₂e per wear</span></div>
+          <div className="kpi"><b>{(result.perWear.cc * 1000).toFixed(0)} g</b><span>CO₂e per {cat.useNoun}</span></div>
           <div className="kpi"><b>{Math.round(result.inventory.total.water)} L</b><span>blue water per {cat.unit}</span></div>
           <div className="kpi" title={`${EF_SOURCE.source}. Sum over 16 categories of impact × normalisation × weight.`}>
-            <b>{(score * 1e6).toFixed(1)} µPt</b><span>EF single score per wear</span>
+            <b>{(score * 1e6).toFixed(1)} µPt</b><span>EF single score per {cat.useNoun}</span>
           </div>
         </div>
         <div className="legend">
@@ -51,7 +51,7 @@ export function ImpactPanel({ product, result }: { product: Product; result: Lca
               </summary>
               <div className="tablewrap">
                 <table>
-                  <thead><tr><th>Category</th><th className="r">Per unit</th><th className="r">Per wear</th><th className="r">Score share</th><th>Share by stage</th></tr></thead>
+                  <thead><tr><th>Category</th><th className="r">Per {cat.unit}</th><th className="r">Per {cat.useNoun}</th><th className="r">Score share</th><th>Share by stage</th></tr></thead>
                   <tbody>
                     {cats.map((c) => {
                       const t = result.total[c.key] || 1;
