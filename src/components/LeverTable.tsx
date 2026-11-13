@@ -1,4 +1,5 @@
 import { citationLabel } from "../lib/citations";
+import { describeEdit } from "../lib/edits";
 import type { LeverEvaluation, PerceptionDim } from "../lib/types";
 import { signed, signedPct } from "./format";
 
@@ -16,7 +17,11 @@ export function LeverTable({ evals }: { evals: LeverEvaluation[] }) {
         <tbody>
           {evals.map((x) => (
             <tr key={x.lever.id}>
-              <td><div className="lever-name">{x.lever.name}</div><div className="lever-note">{x.lever.note}</div></td>
+              <td>
+                <div className="lever-name">{x.lever.name} {x.lever.edits && <span className="chip part" title={x.lever.source}>AI idea</span>}</div>
+                <div className="lever-note">{x.lever.note}</div>
+                {x.lever.edits && <div className="lever-note">Edits: {x.lever.edits.map(describeEdit).join("; ")}</div>}
+              </td>
               <td className="num">{signedPct(x.impactCut)}</td>
               <td className="num">{signedPct(x.co2Cut)}</td>
               <td className="num">{x.lever.pricePct > 0 ? "+" : ""}{x.lever.pricePct}%</td>

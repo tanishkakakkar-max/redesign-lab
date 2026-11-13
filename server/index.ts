@@ -1,6 +1,7 @@
 // Small API server. Holds the Anthropic key so it never reaches the browser.
 //   POST /api/critique  -> one round of persona critique for the current bundle
 //   GET  /api/health    -> { ok, claude: boolean, research: { papers, chunks } }
+//   POST /api/brainstorm -> AI redesign ideas as validated product edits
 //   GET  /api/research/status | /search?q=&k= | /citations ; POST /api/research/citations | /propose
 // In production it also serves the built front end from /dist.
 
@@ -15,6 +16,8 @@ import { VARIANTS } from "../src/lib/levers";
 import { DIMENSION_QUERIES, THRESHOLD_QUERIES } from "../src/lib/retrieval";
 import type { PerceptionDim } from "../src/lib/types";
 import { proposeWithClaude, type Target } from "./research/propose";
+import { brainstorm } from "./brainstorm";
+import type { Product } from "../src/lib/types";
 import { type CitationStore, type CitedValue, getIndex, getRetriever, isIndexedPage, loadCitations, loadIndex, saveCitations } from "./research/store";
 
 const app = express();
@@ -31,6 +34,18 @@ function researchStatus() {
 app.get("/api/health", (_req, res) => {
   const r = researchStatus();
   res.json({ ok: true, claude: hasKey, research: { papers: r.papers.length, chunks: r.chunks } });
+});
+
+app.post("/api/brainstorm", async (req, res) => {
+  const { product, existing } = req.body as { product?: Product; existing?: { id: string; name: string }[] };
+  if (!product || !Array.isArray(product.materials)) { res.status(400).json({ error: "Expected a product." }); return; }
+  if (!hasKey) { res.status(503).json({ error: "Brainstorming needs ANTHROPIC_API_KEY in .env on the server." }); return; }
+  try {
+    res.json(await brainstorm(product, Array.isArray(existing) ? existing : []));
+  } catch (err) {
+    console.error("[brainstorm] failed:", err);
+    res.status(502).json({ error: "Claude call failed. Try again." });
+  }
 });
 
 app.get("/api/research/status", (_req, res) => {

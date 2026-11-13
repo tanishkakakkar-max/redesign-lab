@@ -1,0 +1,92 @@
+// "Brainstorm more ideas": ask Claude for product-specific redesign ideas expressed as structured
+// product edits. Every idea is validated with ideaToLever (src/lib/edits.ts); ideas that can't be
+// expressed as edits are returned with the reason. Scores are Claude's proposal and labelled so.
+
+import Anthropic from "@anthropic-ai/sdk";
+import { EF_CATEGORIES } from "../src/data/ef";
+import { DYE, GRID, MATERIALS, PACKAGING, STAGES, TRANSPORT } from "../src/data/factors";
+import { EDIT_OPS, ideaToLever } from "../src/lib/edits";
+import { calculateLca, hotspots, weightedScores } from "../src/lib/lca";
+import type { Product } from "../src/lib/types";
+
+const SYSTEM = `You are a sustainable product designer brainstorming redesign levers for one specific product.
+You get the product data, its LCA hotspots, and the levers the tool already has. Propose NEW, product-specific ideas that target the hotspots and that a real brand could ship.
+
+Every idea MUST be expressed as edits to the product data, using only these operations:
+- {"op":"swapMaterial","from":MATERIAL,"to":MATERIAL,"sharePct":1-100}   move that share of an existing material's ORIGINAL percentage to another (two swaps of 70 and 30 from the same material move all of it)
+- {"op":"setDye","dye":DYE}
+- {"op":"setPackaging","packaging":PACKAGING}
+- {"op":"scaleWears","pct":-50..150}        change expected wears by pct %
+- {"op":"scaleWeight","pct":-40..40}        change garment weight by pct %
+- {"op":"setFactoryCountry","country":COUNTRY}
+- {"op":"replaceTransportMode","from":MODE,"to":MODE}
+- {"op":"setCuttingWaste","pct":0-60}       absolute cutting waste %
+- {"op":"scaleCutSewKwh","pct":-80..100}
+- {"op":"setWashTemp","tempC":30|40|60}
+- {"op":"setTumbleDry","value":true|false}
+- {"op":"setWearsPerWash","value":1-10}
+Do not estimate the environmental effect: the tool runs a real LCA on the edited product.
+
+For each idea also give the retail price change in % and how customers would perceive it, as 0–3 scores on these dimensions: price, quality, look, convenience, eco, longevity, feel ("sacrifice" = noticed and disliked, "benefit" = noticed and liked). Be honest about sacrifices.
+
+If a good idea can't be expressed with these operations (take-back schemes, repair services, marketing), list it under "unexpressible" with why.
+
+Reply with ONLY JSON:
+{"ideas":[{"name":string,"note":string (≤ 25 words, what changes and the trade-off),"edits":[...],"pricePct":number,"sacrifice":{},"benefit":{},"rationale":string}],
+ "unexpressible":[{"name":string,"why":string}]}
+Propose 4–6 ideas. Do not repeat the existing levers.`;
+
+export interface BrainstormResult {
+  accepted: unknown[];
+  rejected: { name: string; reason: string }[];
+}
+
+export async function brainstorm(product: Product, existing: { id: string; name: string }[]): Promise<BrainstormResult> {
+  const r = calculateLca(product);
+  const w = weightedScores(r.perWear);
+  const top = [...EF_CATEGORIES].sort((a, b) => w[b.key] - w[a.key]).slice(0, 6);
+  const hs = hotspots(r);
+  const context = {
+    product,
+    hotspots: top.map((c) => {
+      const h = hs.find((x) => x.category === c.key)!;
+      return { category: c.name, shareOfSingleScore: Number((w[c.key] / top.reduce((a, x) => a + w[x.key], 0)).toFixed(2)), biggestStage: STAGES.find((s) => s.key === h.stage)!.name, stageShare: Number(h.share.toFixed(2)) };
+    }),
+    existingLevers: existing.map((l) => l.name),
+    allowed: {
+      ops: EDIT_OPS,
+      materials: Object.fromEntries(Object.entries(MATERIALS).map(([k, m]) => [k, m.name])),
+      dyes: Object.keys(DYE), packaging: Object.keys(PACKAGING), countries: Object.keys(GRID), transportModes: Object.keys(TRANSPORT),
+    },
+  };
+
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  const msg = await client.messages.create({
+    model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
+    max_tokens: 3000,
+    system: SYSTEM,
+    messages: [{ role: "user", content: JSON.stringify(context, null, 2) }],
+  });
+  const text = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+  const s = text.indexOf("{"), e = text.lastIndexOf("}");
+  if (s < 0 || e < s) throw new Error("No JSON in Claude reply");
+  const raw = JSON.parse(text.slice(s, e + 1)) as { ideas?: unknown[]; unexpressible?: { name?: unknown; why?: unknown }[] };
+  return validateBrainstorm(raw, product, existing);
+}
+
+export function validateBrainstorm(raw: { ideas?: unknown[]; unexpressible?: { name?: unknown; why?: unknown }[] }, product: Product, existing: { id: string }[]): BrainstormResult {
+  const accepted: unknown[] = [];
+  const rejected: BrainstormResult["rejected"] = [];
+  const ids = new Set(existing.map((l) => l.id));
+  for (const idea of (Array.isArray(raw.ideas) ? raw.ideas : []).slice(0, 10)) {
+    const c = ideaToLever(idea, product);
+    if (!c.ok) { rejected.push({ name: c.name, reason: c.reason }); continue; }
+    if (ids.has(c.lever.id)) { rejected.push({ name: c.lever.name, reason: "duplicate of an existing lever" }); continue; }
+    ids.add(c.lever.id);
+    accepted.push(idea);
+  }
+  for (const u of (Array.isArray(raw.unexpressible) ? raw.unexpressible : []).slice(0, 10)) {
+    rejected.push({ name: String(u?.name ?? "(unnamed)").slice(0, 80), reason: `can't be expressed as product edits: ${String(u?.why ?? "").slice(0, 200)}` });
+  }
+  return { accepted, rejected };
+}

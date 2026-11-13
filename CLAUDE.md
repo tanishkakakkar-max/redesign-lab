@@ -28,11 +28,12 @@ src/lib/        PURE engine, no React, no fetch:
   critiqueLoop.ts runCritiqueLoop(critic injected): objections (sacrifice or benefit), business vetoes, lever
                   variants (VARIANTS/buildVariant in levers.ts); stops after 2 holding rounds; loopLog() JSON
   sources.ts      usedSources(product), placeholderCategories, efQuality: provenance for the UI
+  edits.ts        ProductEdit DSL + ideaToLever: AI ideas become levers only as validated product edits
   retrieval.ts    chunkPages + BM25 search over research/index.json; citationMatches
   citations.ts    applyCitations / applyThresholdCitations: cited values replace assumed ones (never mutate)
   engine.test.ts  hand-calculated fixture + behaviour tests
 src/components/ React UI (ProductForm, ImpactPanel, LeverTable, RecommendationPanel, CritiquePanel)
-server/         Express API. index.ts (/api/health, /api/critique, /api/research/*), claudeCritic.ts (Anthropic SDK)
+server/         Express API. index.ts (/api/health, /api/critique, /api/brainstorm, /api/research/*), brainstorm.ts, claudeCritic.ts (Anthropic SDK)
   research/       indexer.ts (npm run research:index), store.ts (index + citations.json), propose.ts (cited value)
 research/       JND paper PDFs (gitignored) + citations.json (committed)
 ```

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { BrainstormPanel, type BrainstormState } from "./components/BrainstormPanel";
 import { CritiquePanel } from "./components/CritiquePanel";
 import { EvidencePanel, type ResearchStatus } from "./components/EvidencePanel";
 import { ImpactPanel } from "./components/ImpactPanel";
@@ -8,6 +9,7 @@ import { RecommendationPanel } from "./components/RecommendationPanel";
 import { EXAMPLE_TEE } from "./data/example";
 import { DEFAULT_SETTINGS, SEGMENTS } from "./data/segments";
 import { applyCitations, applyThresholdCitations, type CitationStore, citationLabel, EMPTY_CITATIONS } from "./lib/citations";
+import { ideaToLever } from "./lib/edits";
 import { calculateLca } from "./lib/lca";
 import { LEVERS } from "./lib/levers";
 import { evaluateLevers, recommend } from "./lib/recommend";
@@ -19,6 +21,7 @@ export default function App() {
   const [rawSettings, setSettings] = useState<PvSettings>(DEFAULT_SETTINGS);
   const [citations, setCitations] = useState<CitationStore>(EMPTY_CITATIONS);
   const [research, setResearch] = useState<ResearchStatus | null>(null);
+  const [brainstorm, setBrainstorm] = useState<BrainstormState>({ ideas: [], rejected: [] });
   const segment = SEGMENTS.find((s) => s.id === segmentId)!;
 
   // Research corpus and saved citations (roadmap step 3). The app works without the API.
@@ -28,7 +31,12 @@ export default function App() {
   }, []);
 
   // Cited values replace assumed ones.
-  const levers = useMemo(() => applyCitations(LEVERS, citations), [citations]);
+  // AI ideas are re-validated against the current product; ones that no longer apply drop out.
+  const aiLevers = useMemo(
+    () => brainstorm.ideas.map((i) => ideaToLever(i, product)).flatMap((c) => (c.ok ? [c.lever] : [])),
+    [brainstorm.ideas, product],
+  );
+  const levers = useMemo(() => applyCitations([...LEVERS, ...aiLevers], citations), [citations, aiLevers]);
   const settings = useMemo(() => applyThresholdCitations(rawSettings, citations), [rawSettings, citations]);
 
   const computed = useMemo(() => {
@@ -97,6 +105,7 @@ export default function App() {
                 <span className={`cite ${citations.thresholds.claimThreshold ? "" : "assumed"}`} title={citations.thresholds.claimThreshold?.quote}>{citationLabel(citations.thresholds.claimThreshold)}</span>
               </label>
             </div>
+            <BrainstormPanel product={product} levers={levers} aiLevers={aiLevers} state={brainstorm} onIdeas={setBrainstorm} />
             <LeverTable evals={computed.evals} />
           </section>
 
