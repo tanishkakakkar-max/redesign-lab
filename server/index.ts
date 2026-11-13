@@ -9,7 +9,9 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { claudeCritic } from "./claudeCritic";
+import { personasFor } from "../src/data/personas";
 import { offlineCritic, type CritiqueRequest } from "../src/lib/critiqueLoop";
+import { VARIANTS } from "../src/lib/levers";
 import { DIMENSION_QUERIES, THRESHOLD_QUERIES } from "../src/lib/retrieval";
 import type { PerceptionDim } from "../src/lib/types";
 import { proposeWithClaude, type Target } from "./research/propose";
@@ -92,6 +94,9 @@ app.post("/api/critique", async (req, res) => {
     res.status(400).json({ error: "Expected a critique request with bundle and segment." });
     return;
   }
+  body.personas = Array.isArray(body.personas) && body.personas.length ? body.personas : personasFor(body.segment.id);
+  body.variants = Array.isArray(body.variants) ? body.variants : VARIANTS.map((v) => ({ baseLeverId: v.baseId, param: v.param, unit: v.unit, min: v.min, max: v.max }));
+  body.vetoed = Array.isArray(body.vetoed) ? body.vetoed : [];
   try {
     const out = hasKey ? await claudeCritic(body) : await offlineCritic(body);
     res.json({ ...out, critic: hasKey ? "claude" : "offline" });

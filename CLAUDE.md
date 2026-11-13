@@ -15,7 +15,8 @@ screening-level and unverified. Never present results as ISO-verified.
 
 ## Architecture
 ```
-src/data/       factors.ts (sourced factors: source/year/url per factor), ef.ts (16 EF categories, characterise(),
+src/data/       personas.ts (critique panel: customer personas per segment + business personas)
+                factors.ts (sourced factors: source/year/url per factor), ef.ts (16 EF categories, characterise(),
                 normalisation + weights), segments.ts (PV weights), example.ts (fixture)
 src/lib/        PURE engine, no React, no fetch:
   types.ts        shared types
@@ -24,7 +25,8 @@ src/lib/        PURE engine, no React, no fetch:
   levers.ts       LEVERS: each lever is a pure function Product -> Product (+ price %, noticeability 0–3)
   perceivedValue.ts scorePerceivedValue -> PB, PS, PV with a formula string per term; equationText
   recommend.ts    evaluateLevers (each alone) + recommend (greedy bundle under price JND)
-  critiqueLoop.ts runCritiqueLoop(critic injected) + offlineCritic + applyObjections
+  critiqueLoop.ts runCritiqueLoop(critic injected): objections (sacrifice or benefit), business vetoes, lever
+                  variants (VARIANTS/buildVariant in levers.ts); stops after 2 holding rounds; loopLog() JSON
   sources.ts      usedSources(product), placeholderCategories, efQuality: provenance for the UI
   retrieval.ts    chunkPages + BM25 search over research/index.json; citationMatches
   citations.ts    applyCitations / applyThresholdCitations: cited values replace assumed ones (never mutate)

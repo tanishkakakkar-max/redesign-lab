@@ -2,9 +2,10 @@ import { EXAMPLE_TEE } from "../data/example";
 import { CHAR, characterise, EF_CATEGORIES } from "../data/ef";
 import { DYE, GRID, MATERIALS, PLACEHOLDER, TRANSPORT } from "../data/factors";
 import { DEFAULT_SETTINGS, SEGMENTS } from "../data/segments";
-import { applyObjections, offlineCritic, runCritiqueLoop } from "./critiqueLoop";
+import { PERSONAS, personasFor } from "../data/personas";
+import { applyObjections, type Critic, HOLD_ROUNDS, loopLog, offlineCritic, runCritiqueLoop } from "./critiqueLoop";
 import { averageCut, calculateLca, cutsPerWear, hotspots, impactCut, singleScore, singleScoreCut, weightedScores } from "./lca";
-import { LEVERS } from "./levers";
+import { buildVariant, conflicts, LEVERS, VARIANTS } from "./levers";
 import { equationText, scorePerceivedValue } from "./perceivedValue";
 import { evaluateLevers, recommend } from "./recommend";
 import { placeholderCategories, usedSources } from "./sources";
@@ -196,6 +197,13 @@ describe("recommend", () => {
 });
 
 describe("critique loop", () => {
+  it("applyObjections can lower an overstated benefit", () => {
+    const out = applyObjections(LEVERS, [{ persona: "x", leverId: "paper-mailer", dimension: "feel", target: "benefit", delta: -0.5, reason: "" }]);
+    expect(out.find((l) => l.id === "paper-mailer")!.benefit.feel).toBe(0);
+    expect(out.find((l) => l.id === "paper-mailer")!.sacrifice.feel).toBeUndefined();
+    expect(LEVERS.find((l) => l.id === "paper-mailer")!.benefit.feel).toBe(0.5);
+  });
+
   it("applyObjections clamps scores to 0–3 and leaves other levers untouched", () => {
     const out = applyObjections(LEVERS, [{ persona: "x", leverId: "care-label", dimension: "convenience", delta: 9, reason: "" }]);
     expect(out.find((l) => l.id === "care-label")!.sacrifice.convenience).toBe(3);
@@ -222,5 +230,103 @@ describe("critique loop", () => {
     });
     expect(res.rounds).toHaveLength(2);
     expect(res.stoppedBecause).toBe("max-rounds");
+  });
+
+  const eq = (r: { score: Parameters<typeof equationText>[0] }) => equationText(r.score);
+  const holds: Critic = async () => ({ verdict: "holds", summary: "", objections: [] });
+
+  it(`needs the design to hold for ${HOLD_ROUNDS} rounds in a row`, async () => {
+    const res = await runCritiqueLoop({ product: EXAMPLE_TEE, segment: main, settings: DEFAULT_SETTINGS, critic: holds, equationOf: eq, maxRounds: 6 });
+    expect(res.rounds).toHaveLength(2);
+    expect(res.stoppedBecause).toBe("holds");
+
+    // A revise round resets the streak.
+    let n = 0;
+    const flaky: Critic = async (req) => (++n === 2
+      ? { verdict: "revise", summary: "", objections: [{ persona: "p", leverId: req.bundle[0].id, dimension: "quality", delta: 0.1, reason: "" }] }
+      : { verdict: "holds", summary: "", objections: [] });
+    const res2 = await runCritiqueLoop({ product: EXAMPLE_TEE, segment: main, settings: DEFAULT_SETTINGS, critic: flaky, equationOf: eq, maxRounds: 6 });
+    expect(res2.rounds.map((r) => r.holds)).toEqual([true, false, true, true]);
+  });
+
+  it("lets only business personas veto, and removes vetoed levers", async () => {
+    const personas = personasFor("main");
+    const biz = personas.find((p) => p.kind === "business")!;
+    let first = true;
+    const critic: Critic = async (req) => {
+      if (!first) return { verdict: "holds", summary: "", objections: [] };
+      first = false;
+      const id = req.bundle[0].id;
+      return { verdict: "revise", summary: "", objections: [], vetoes: [{ persona: "Busy parent", leverId: "organic-cotton", reason: "x" }, { persona: biz.name, leverId: id, reason: "capacity" }] };
+    };
+    const res = await runCritiqueLoop({ product: EXAMPLE_TEE, segment: main, settings: DEFAULT_SETTINGS, critic, equationOf: eq, personas });
+    const vetoedId = res.rounds[0].bundleIds[0];
+    expect(res.vetoed).toEqual([vetoedId]);
+    expect(res.rounds[0].applied.vetoed).toEqual([vetoedId]);
+    for (const r of res.rounds.slice(1)) expect(r.bundleIds).not.toContain(vetoedId);
+    expect(res.final?.levers.map((l) => l.id)).not.toContain(vetoedId);
+  });
+
+  it("builds proposed variants, runs a real LCA on them, and rejects out-of-range ones", async () => {
+    let first = true;
+    const critic: Critic = async () => {
+      if (!first) return { verdict: "holds", summary: "", objections: [] };
+      first = false;
+      return { verdict: "revise", summary: "", objections: [], variants: [
+        { persona: "p", baseLeverId: "durability", amount: 20, reason: "" },
+        { persona: "p", baseLeverId: "durability", amount: 500, reason: "" },
+        { persona: "p", baseLeverId: "teleport", amount: 1, reason: "" },
+      ] };
+    };
+    const res = await runCritiqueLoop({ product: EXAMPLE_TEE, segment: main, settings: DEFAULT_SETTINGS, critic, equationOf: eq });
+    expect(res.rounds[0].applied.addedVariants).toEqual(["durability@20"]);
+    expect(res.rounds[0].applied.rejectedVariants).toHaveLength(2);
+    const v = res.adjustedLevers.find((l) => l.id === "durability@20")!;
+    const ev = evaluateLevers(EXAMPLE_TEE, main.weights, DEFAULT_SETTINGS, [v])[0];
+    expect(ev.result.wears).toBe(60);
+    expect(ev.impactCut).toBeGreaterThan(0);
+    expect(ev.impactCut).toBeLessThan(evaluateLevers(EXAMPLE_TEE, main.weights, DEFAULT_SETTINGS, [LEVERS.find((l) => l.id === "durability")!])[0].impactCut);
+  });
+
+  it("produces a downloadable JSON log of every round", async () => {
+    const personas = personasFor("cheap");
+    const cheap = SEGMENTS.find((s) => s.id === "cheap")!;
+    const res = await runCritiqueLoop({ product: EXAMPLE_TEE, segment: cheap, settings: DEFAULT_SETTINGS, critic: offlineCritic, equationOf: eq, personas, maxRounds: 6 });
+    const log = JSON.parse(JSON.stringify(loopLog(res, { product: EXAMPLE_TEE, segment: cheap, settings: DEFAULT_SETTINGS, personas, critic: "offline" })));
+    expect(log.rounds).toHaveLength(res.rounds.length);
+    expect(log.rounds[0].equation).toContain("PV = PB − PS");
+    expect(log.personas.map((p: { id: string }) => p.id)).toContain("biz-sourcing");
+    expect(log.note).toMatch(/not verified/);
+  });
+});
+
+describe("lever variants", () => {
+  it("default amounts reproduce the original levers", () => {
+    for (const [id, amt] of [["organic-cotton", 100], ["recycled-cotton-blend", 30], ["halve-elastane", 50], ["durability", 40]] as const) {
+      const orig = LEVERS.find((l) => l.id === id)!;
+      const v = buildVariant(id, amt)!;
+      expect(v.id).toBe(id);
+      expect(JSON.stringify(v.apply(EXAMPLE_TEE))).toBe(JSON.stringify(orig.apply(EXAMPLE_TEE)));
+      expect(v.pricePct).toBe(orig.pricePct);
+    }
+  });
+
+  it("never mutate their input and stay within range", () => {
+    const snapshot = JSON.stringify(EXAMPLE_TEE);
+    for (const v of VARIANTS) for (const a of [v.min, (v.min + v.max) / 2, v.max]) buildVariant(v.baseId, a)!.apply(EXAMPLE_TEE);
+    expect(JSON.stringify(EXAMPLE_TEE)).toBe(snapshot);
+    expect(buildVariant("durability", 5)).toBeNull();
+    expect(buildVariant("nope", 20)).toBeNull();
+  });
+
+  it("variants of the same lever conflict, so a bundle never stacks them", () => {
+    expect(conflicts("recycled-cotton-blend", "recycled-cotton-blend@15")).toBe(true);
+    expect(conflicts("low-impact-dye", "undyed")).toBe(true);
+    expect(conflicts("durability@20", "organic-cotton")).toBe(false);
+  });
+
+  it("every customer persona belongs to a segment and there is a business persona", () => {
+    for (const p of PERSONAS) if (p.kind === "customer") expect(SEGMENTS.map((s) => s.id)).toContain(p.segmentId);
+    expect(PERSONAS.some((p) => p.kind === "business")).toBe(true);
   });
 });

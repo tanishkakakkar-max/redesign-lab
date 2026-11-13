@@ -32,4 +32,19 @@ describe("Claude output validation", () => {
     expect(out.objections[0].citation).toEqual({ paper: "Price thresholds", page: 3 });
     expect(out.objections[1].citation).toBeUndefined();
   });
+
+  it("the critic accepts vetoes only from business personas and variants only within range", () => {
+    const personas = [{ id: "b", name: "Head of sourcing", kind: "business" as const, priorities: [], quote: "" }, { id: "c", name: "Parent", kind: "customer" as const, segmentId: "main", priorities: [], quote: "" }];
+    const variants = [{ baseLeverId: "durability", param: "extra wears", unit: "%", min: 10, max: 80 }];
+    const out = validate({
+      verdict: "revise", summary: "",
+      objections: [],
+      vetoes: [{ persona: "Head of sourcing", leverId: "x", reason: "cost" }, { persona: "Parent", leverId: "x", reason: "nope" }],
+      variants: [{ persona: "Parent", baseLeverId: "durability", amount: 20, reason: "" }, { persona: "Parent", baseLeverId: "durability", amount: 200, reason: "" }],
+    }, new Set(["x"]), [], { personas, variants });
+    expect(out.vetoes).toHaveLength(1);
+    expect(out.vetoes![0].persona).toBe("Head of sourcing");
+    expect(out.variants).toHaveLength(1);
+    expect(out.verdict).toBe("revise");
+  });
 });
