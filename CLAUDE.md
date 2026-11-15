@@ -43,11 +43,12 @@ src/lib/        PURE engine, no React, no fetch:
   sources.ts      usedSources(product), placeholderCategories, efQuality: provenance for the UI
   edits.ts        ProductEdit DSL (ops per category) + ideaToLever: AI ideas become levers only as validated edits
   extract.ts      fieldSpecs per category, validateExtraction (quotes must appear in the file's text), applyExtraction
+  whatif.ts       evaluateSelection / partialAdoption: any lever set, and every subset of the recommendation, each a real LCA
   report.ts       buildReport: full JSON report (inputs, LCA by stage, equation, critique, sources)
   retrieval.ts    chunkPages + BM25 search over research/index.json; citationMatches
   citations.ts    applyCitations / applyThresholdCitations: cited values replace assumed ones (never mutate)
   *.test.ts       hand-calculated fixtures (tee, sneaker) + behaviour tests
-src/components/ React UI (ProductForm, ImpactPanel, LeverTable, BrainstormPanel, RecommendationPanel, CritiquePanel,
+src/components/ React UI (ProductForm, UploadPanel, ImpactPanel, LeverTable, BrainstormPanel, RecommendationPanel, WhatIfPanel, CritiquePanel,
                 EvidencePanel, DesignsPanel + reportPdf.ts)
 server/         claude.ts = askClaude() (max_tokens/effort/stop-reason handling for every Claude call)
                 Express API. app.ts = createApp() with all routes (/api/health, /api/critique, /api/brainstorm,

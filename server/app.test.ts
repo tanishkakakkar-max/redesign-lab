@@ -36,7 +36,7 @@ describe("API app (shared by local server and Vercel function)", () => {
       const ok = await fetch(`${base}/api/critique`, { method: "POST", headers: { "content-type": "application/json", "x-access-code": "s3cret" }, body: "{}" });
       expect(ok.status).toBe(400); // past the gate, then rejected as malformed
     });
-  });
+  }, 20_000); // starts a real HTTP server
 
   it("without ACCESS_CODE, routes are open", async () => {
     await withServer({ ACCESS_CODE: undefined }, async (base) => {
@@ -44,7 +44,7 @@ describe("API app (shared by local server and Vercel function)", () => {
       const r = await fetch(`${base}/api/critique`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       expect(r.status).toBe(400);
     });
-  });
+  }, 20_000);
 
   it("on Vercel without Supabase, saving is off with a clear message", async () => {
     const prev = process.env.VERCEL;

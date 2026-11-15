@@ -7,6 +7,7 @@ import { ImpactPanel } from "./components/ImpactPanel";
 import { LeverTable } from "./components/LeverTable";
 import { ProductForm } from "./components/ProductForm";
 import { RecommendationPanel } from "./components/RecommendationPanel";
+import { WhatIfPanel } from "./components/WhatIfPanel";
 import { EXAMPLE_TEE } from "./data/example";
 import { DEFAULT_SETTINGS, SEGMENTS } from "./data/segments";
 import { applyCitations, applyThresholdCitations, type CitationStore, citationLabel, EMPTY_CITATIONS } from "./lib/citations";
@@ -137,6 +138,9 @@ export default function App() {
 
           {computed.base && (
             <RecommendationPanel product={product} base={computed.base} rec={computed.rec} segment={segment} settings={settings} />
+          )}
+          {computed.base && (
+            <WhatIfPanel product={product} base={computed.base} rec={computed.rec} segment={segment} settings={settings} levers={levers} />
           )}
 
           {computed.base && <CritiquePanel product={product} segment={segment} settings={settings} base={computed.base} levers={levers} citations={citations}
