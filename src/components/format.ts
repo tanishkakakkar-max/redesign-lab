@@ -8,7 +8,8 @@ export const signed = (v: number, d = 2) => `${v > 0 ? "+" : ""}${v.toFixed(d)}`
 export const STAGE_COLORS: Record<string, string> = {
   mat: "var(--s1)", dye: "var(--s2)", make: "var(--s3)", trans: "var(--s4)",
   pack: "var(--s5)", use: "var(--s6)", eol: "var(--s7)",
-  upper: "var(--s1)", sole: "var(--s2)",
+  upper: "var(--s1)", sole: "var(--s2)", body: "var(--s1)", hardware: "var(--s2)",
+  frame: "var(--s1)", upholstery: "var(--s2)", contents: "var(--s1)", container: "var(--s2)",
 };
 
 /** Compact number for values spanning many orders of magnitude (EF units). */

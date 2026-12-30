@@ -76,7 +76,7 @@ export function UploadPanel({ product, onChange }: { product: Product; onChange:
           <p className="hint">
             <b>{result.fileName}</b>: {result.fields.length} value{result.fields.length === 1 ? "" : "s"} found
             {result.categoryDetected ? ` · looks like ${CATEGORY_DEFS[result.category].name.toLowerCase()}` : ""}.
-            {switching && <span className="bad"> Applying switches the form to {CATEGORY_DEFS[result.category].name}, starting from its example for anything the file doesn't give.</span>}
+            {switching && <span className="bad"> Applying switches the form to {CATEGORY_DEFS[result.category].name}, starting from its example for anything the file doesn’t give.</span>}
           </p>
           {result.fields.length > 0 && (
             <ul className="found">

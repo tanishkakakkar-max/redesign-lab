@@ -3,10 +3,14 @@ import { BrainstormPanel, type BrainstormState } from "./components/BrainstormPa
 import { CritiquePanel } from "./components/CritiquePanel";
 import { DesignsPanel, type SavedDesign } from "./components/DesignsPanel";
 import { EvidencePanel, type ResearchStatus } from "./components/EvidencePanel";
-import { ImpactPanel } from "./components/ImpactPanel";
+import { HotspotsPanel, ImpactPanel, SourcesPanel } from "./components/ImpactPanel";
 import { LeverTable } from "./components/LeverTable";
+import { Nav, type NavFigures, Page, usePage } from "./components/pages";
+import { signedPct } from "./components/format";
+import { usePointerEffects } from "./components/pointer";
 import { ProductForm } from "./components/ProductForm";
 import { RecommendationPanel } from "./components/RecommendationPanel";
+import { Figure } from "./components/visuals";
 import { WhatIfPanel } from "./components/WhatIfPanel";
 import { EXAMPLE_TEE } from "./data/example";
 import { DEFAULT_SETTINGS, SEGMENTS } from "./data/segments";
@@ -14,11 +18,14 @@ import { applyCitations, applyThresholdCitations, type CitationStore, citationLa
 import { ideaToLever } from "./lib/edits";
 import { calculateLca, singleScore } from "./lib/lca";
 import { buildReport } from "./lib/report";
-import { leversFor } from "./lib/categories";
+import { categoryOf, leversFor } from "./lib/categories";
 import { evaluateLevers, recommend } from "./lib/recommend";
 import type { ImpactMetric, Product, PvSettings } from "./lib/types";
 
 export default function App() {
+  const page = usePage();
+  usePointerEffects();
+  const [tried, setTried] = useState<{ id: string; n: number } | null>(null);
   const [product, setProduct] = useState<Product>(EXAMPLE_TEE);
   const [segmentId, setSegmentId] = useState("main");
   const [rawSettings, setSettings] = useState<PvSettings>(DEFAULT_SETTINGS);
@@ -74,46 +81,82 @@ export default function App() {
     setSettings(d.settings);
     setBrainstorm({ ideas: d.aiIdeas ?? [], rejected: [] });
     setCritique(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.location.hash = "#/product";
   }
+
+  const { base, rec } = computed;
+  const noun = categoryOf(product).useNoun;
+  const grams = (v: number) => `${v.toFixed(base && base.perWear.cc < 0.01 ? 2 : 0)} g`;
+  // Live results beside the page names, so an edit on one page shows its effect on the others.
+  const figures: NavFigures = {
+    impact: base ? grams(base.perWear.cc * 1000) : undefined,
+    recommendation: rec ? signedPct(rec.impactCut, 0) : undefined,
+    levers: computed.evals.length ? String(computed.evals.length) : undefined,
+  };
 
   return (
     <div className="wrap">
-      <header className="top">
-        <div>
-          <div className="tag">Screening-level LCA · cradle-to-grave · 16 EF 3.1 impact categories</div>
-          <h1>Redesign Lab</h1>
-          <p className="sub">
-            Enter an existing product, see its life cycle impact by stage, and get the redesign with the best
-            perceived value: perceived benefit minus perceived sacrifice, with every term shown.
-          </p>
-        </div>
+      <aside className="side">
+        <h1>Redesign Lab</h1>
+        <Nav page={page} figures={figures} />
         <p className="notice">
-          Screening-level LCA. Factors come from public sources where available and placeholders elsewhere (see Data sources). Results are not verified and
-          should not be used for public comparative claims.
+          Screening-level, cradle-to-grave LCA across 16 EF 3.1 impact categories. Factors come from public sources where
+          available and placeholders elsewhere (see <a href="#/sources">Sources</a>). Results are not verified and should
+          not be used for public comparative claims.
         </p>
-      </header>
+      </aside>
 
-      <div className="grid">
-        <ProductForm product={product} onChange={setProduct} />
-        <main className="results">
-          {computed.error && <div className="panel sec error" role="alert">{computed.error}</div>}
-          {computed.base && <ImpactPanel product={product} result={computed.base} />}
+      <main className="results">
+        <div className="context">
+          <div className="ctxname">{product.name}</div>
+          {base && (
+            <div className="ctxfigs">
+              <a href="#/impact"><b><Figure value={base.perWear.cc * 1000} format={grams} /></b> CO₂e per {noun}</a>
+              {rec && <a href="#/recommendation"><b className="good"><Figure value={rec.impactCut} format={(v) => signedPct(v)} /></b> impact with the redesign</a>}
+            </div>
+          )}
+          <div className="seg" role="group" aria-label="Customer segment">
+            {SEGMENTS.map((s) => (
+              <button key={s.id} type="button" aria-pressed={s.id === segmentId} onClick={() => setSegmentId(s.id)}>
+                {s.name}
+              </button>
+            ))}
+          </div>
+        </div>
+        {computed.error && (
+          <div className="panel sec error" role="alert">
+            {computed.error}{page !== "product" && <> <a href="#/product">Fix it on the Product page</a></>}
+          </div>
+        )}
 
+        <Page id="product" page={page}>
+          <div>
+            <h2>Product</h2>
+            <p className="lede">
+              Enter an existing product, see its life cycle impact by stage, and get the redesign with the best
+              perceived value: perceived benefit minus perceived sacrifice, with every term shown.
+            </p>
+          </div>
+          <ProductForm product={product} onChange={setProduct} />
+        </Page>
+
+        <Page id="impact" page={page}>
+          {base && <ImpactPanel product={product} result={base} />}
+          {base && <HotspotsPanel product={product} result={base} />}
+        </Page>
+
+        <Page id="recommendation" page={page}>
+          {base && <RecommendationPanel product={product} base={base} rec={rec} segment={segment} settings={settings} />}
+        </Page>
+
+        <Page id="levers" page={page}>
           <section className="panel sec" aria-labelledby="h-lev">
             <h2 id="h-lev">Redesign levers</h2>
             <p className="lede">
               Each lever is applied alone and the LCA is recalculated. PV = PB − PS for the selected customer
               segment. Price changes under the just-noticeable difference (JND) barely register.
             </p>
-            <div className="controls">
-              <div className="seg" role="group" aria-label="Customer segment">
-                {SEGMENTS.map((s) => (
-                  <button key={s.id} type="button" aria-pressed={s.id === segmentId} onClick={() => setSegmentId(s.id)}>
-                    {s.name}
-                  </button>
-                ))}
-              </div>
+            <div className="controls fields">
               <label>Price JND (%)
                 <input id="jnd" type="number" min={1} max={40} value={settings.priceJnd} disabled={typeof citations.thresholds.priceJnd?.value === "number"}
                   onChange={(e) => setSettings({ ...rawSettings, priceJnd: Number(e.target.value) || 1 })} />
@@ -133,25 +176,29 @@ export default function App() {
               </label>
             </div>
             <BrainstormPanel product={product} levers={levers} aiLevers={aiLevers} state={brainstorm} onIdeas={setBrainstorm} />
-            <LeverTable evals={computed.evals} />
+            <LeverTable evals={computed.evals} noun={noun}
+              onTry={(id) => { setTried({ id, n: (tried?.n ?? 0) + 1 }); window.location.hash = "#/what-if"; }} />
           </section>
+        </Page>
 
-          {computed.base && (
-            <RecommendationPanel product={product} base={computed.base} rec={computed.rec} segment={segment} settings={settings} />
-          )}
-          {computed.base && (
-            <WhatIfPanel product={product} base={computed.base} rec={computed.rec} segment={segment} settings={settings} levers={levers} />
-          )}
+        <Page id="what-if" page={page}>
+          {base && <WhatIfPanel product={product} base={base} rec={rec} segment={segment} settings={settings} levers={levers} tried={tried} />}
+        </Page>
 
-          {computed.base && <CritiquePanel product={product} segment={segment} settings={settings} base={computed.base} levers={levers} citations={citations}
+        <Page id="critique" page={page}>
+          {base && <CritiquePanel product={product} segment={segment} settings={settings} base={base} levers={levers} citations={citations}
             onResult={(log) => setCritique({ key: inputsKey, log })} />}
+        </Page>
 
+        <Page id="sources" page={page}>
           <EvidencePanel levers={levers} settings={settings} citations={citations} status={research} onSaved={setCitations} />
+          <SourcesPanel product={product} />
+        </Page>
 
+        <Page id="designs" page={page}>
           <DesignsPanel report={report} summary={summary} aiIdeas={brainstorm.ideas} critiqueLog={critiqueLog} citations={citations} onLoad={loadDesign} />
-        </main>
-      </div>
-      <footer className="foot">Screening-level LCA, not verified.</footer>
+        </Page>
+      </main>
     </div>
   );
 }

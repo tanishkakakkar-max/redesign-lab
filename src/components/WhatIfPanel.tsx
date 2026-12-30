@@ -8,12 +8,15 @@ import { signed, signedPct } from "./format";
  * "What if we only ship part of it?" Pick any levers, or see every partial adoption of the
  * recommended bundle, with impact, price and perceived value recalculated for each.
  */
-export function WhatIfPanel({ product, segment, settings, levers, rec, base }: {
+export function WhatIfPanel({ product, segment, settings, levers, rec, base, tried }: {
   product: Product; segment: Segment; settings: PvSettings; levers: Lever[]; rec: Recommendation | null; base: LcaResult;
+  /** Lever sent over from the Levers page; n changes on every click. */
+  tried: { id: string; n: number } | null;
 }) {
   const recIds = useMemo(() => rec?.levers.map((l) => l.id) ?? [], [rec]);
   const [selected, setSelected] = useState<string[]>(recIds);
   useEffect(() => setSelected(recIds), [recIds]);
+  useEffect(() => { if (tried) setSelected((s) => (s.includes(tried.id) ? s : [...s, tried.id])); }, [tried]);
 
   const cat = categoryOf(product);
   const ctx = { product, pool: levers, weights: segment.weights, settings };
@@ -55,7 +58,7 @@ export function WhatIfPanel({ product, segment, settings, levers, rec, base }: {
     <section className="panel sec" aria-labelledby="h-whatif">
       <h2 id="h-whatif">What if?</h2>
       <p className="lede">
-        Teams rarely ship every change at once. Tick the levers you'd actually adopt and see how much of the impact cut,
+        Teams rarely ship every change at once. Tick the levers you’d actually adopt and see how much of the impact cut,
         the price change and the perceived value you keep. Every combination gets its own LCA.
       </p>
 
@@ -64,11 +67,11 @@ export function WhatIfPanel({ product, segment, settings, levers, rec, base }: {
         {col("Your selection", selected.length ? mine : null)}
         {col("Recommended", full)}
       </div>
-      {mine.conflict && <p className="hint bad">These can't be combined: {mine.conflict}. The later one replaces the earlier one.</p>}
+      {mine.conflict && <p className="hint bad">These can’t be combined: {mine.conflict}. The later one replaces the earlier one.</p>}
       {mine.skipped.length > 0 && <p className="hint">No longer applies once the others are in: {mine.skipped.join(", ")}.</p>}
 
       <details className="group" open>
-        <summary><span className="gname">Choose levers</span><span className="hint">{selected.length} selected · <button type="button" className="linkbtn" onClick={() => setSelected(recIds)}>reset to recommended</button> · <button type="button" className="linkbtn" onClick={() => setSelected([])}>clear</button></span></summary>
+        <summary><span className="gname">Choose levers</span><span className="hint meta"><span>{selected.length} selected</span><button type="button" className="linkbtn" onClick={() => setSelected(recIds)}>Reset to recommended</button><button type="button" className="linkbtn" onClick={() => setSelected([])}>Clear</button></span></summary>
         <div className="wi-levers">
           {applicable.map((l) => (
             <label key={l.id} className="inline">

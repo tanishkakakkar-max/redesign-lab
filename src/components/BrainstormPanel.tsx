@@ -37,7 +37,7 @@ export function BrainstormPanel({ product, levers, onIdeas, state, aiLevers }: {
       {error && <p className="hint bad" role="status">{error}</p>}
       {state.rejected.length > 0 && (
         <details className="group">
-          <summary><span className="gname">Rejected ideas ({state.rejected.length})</span><span className="hint">why they couldn't become levers</span></summary>
+          <summary><span className="gname">Rejected ideas ({state.rejected.length})</span><span className="hint">why they couldn’t become levers</span></summary>
           <ul className="objections">
             {state.rejected.map((r, i) => <li key={i}><b>{r.name}</b>: <span className="hint">{r.reason}</span></li>)}
           </ul>

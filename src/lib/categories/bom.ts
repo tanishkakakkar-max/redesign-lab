@@ -7,6 +7,7 @@ import { EXAMPLE_CHAIR, EXAMPLE_DRINK, EXAMPLE_TOTE } from "../../data/examplesM
 import { KNITTING, SPINNING } from "../../data/factors.js";
 import { BOM_LEVERS } from "../bomLevers.js";
 import { GENERIC_LEVERS } from "../levers.js";
+import { pluralUse } from "../units.js";
 import type { UsedSource } from "../sources.js";
 import type { BomCategory, BomProduct, Inventory } from "../types.js";
 import { addScaled, electricity, endOfLife, freight, INVENTORY_KEYS, packaging, sharedSources, zeroInventory } from "./shared.js";
@@ -80,7 +81,7 @@ function makeBom(c: BomConfig): CategoryDef<BomProduct> {
       return [
         `${p.name}: ${c.name.toLowerCase()}, one ${c.unit}, ${Math.round(mass(p) * 1000)} g, $${p.retailPrice}, made in ${p.factoryCountry}, used in ${p.useCountry}.`,
         `Parts: ${p.parts.map((l) => `${l.part} ${Math.round(l.kg * 1000)} g ${COMPONENTS[l.component].name}`).join("; ")}. Scrap ${Math.round(p.scrap * 100)}%.`,
-        `Process energy ${p.processKwh} kWh per ${c.unit}. ${p.expectedWears} ${c.useNoun}s.`,
+        `Process energy ${p.processKwh} kWh per ${c.unit}. ${p.expectedWears} ${pluralUse(c.useNoun)}.`,
       ];
     },
   };

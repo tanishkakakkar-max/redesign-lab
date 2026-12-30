@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { ADHESIVES, DYE, GRID, MATERIALS, PACKAGING, SOLES, TRANSPORT } from "../data/factors";
 import { COMPONENT_GROUPS, COMPONENTS } from "../data/components";
+import { pluralUse } from "../lib/units";
 import { UploadPanel } from "./UploadPanel";
 import { CATEGORY_DEFS, categoryOf } from "../lib/categories";
 import {
@@ -26,16 +28,19 @@ export function ProductForm({ product: p, onChange }: { product: Product; onChan
   const setBase = <K extends keyof BaseProduct>(k: K, v: BaseProduct[K]) => onChange({ ...p, [k]: v } as Product);
 
   return (
-    <form className="panel inputs" onSubmit={(e) => e.preventDefault()} autoComplete="off">
+    <form className="inputs" onSubmit={(e) => e.preventDefault()} autoComplete="off">
+      <div className="types">
+        <div id="category" className="tiles" role="group" aria-label="Product type">
+          {Object.values(CATEGORY_DEFS).map((c) => (
+            <button key={c.id} type="button" aria-pressed={c.id === category}
+              onClick={() => { if (c.id !== category) onChange(structuredClone(CATEGORY_DEFS[c.id as ProductCategory].example)); }}>{c.name}</button>
+          ))}
+        </div>
+        <p className="hint">Switching type loads that category’s example product.</p>
+      </div>
       <UploadPanel product={p} onChange={onChange} />
       <fieldset>
-        <legend>Product</legend>
-        <label>Product type
-          <select id="category" value={category} onChange={(e) => onChange(structuredClone(CATEGORY_DEFS[e.target.value as ProductCategory].example))}>
-            {Object.values(CATEGORY_DEFS).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </label>
-        <p className="hint">Switching type loads that category's example product.</p>
+        <legend>Basics</legend>
         <label>Product name
           <input id="name" value={p.name} onChange={(e) => setBase("name", e.target.value)} />
         </label>
@@ -46,9 +51,7 @@ export function ProductForm({ product: p, onChange }: { product: Product; onChan
                 onChange={(e) => onChange({ ...p, weightKg: num(e.target.value) / 1000 })} />
             </label>
           ) : <span />}
-          <label>Retail price ($)
-            <input id="price" type="number" min={1} value={p.retailPrice} onChange={(e) => setBase("retailPrice", num(e.target.value))} />
-          </label>
+          <PriceField price={p.retailPrice} onChange={(v) => setBase("retailPrice", v)} />
         </div>
         <div className="mode" role="radiogroup" aria-label="Input path">
           <label><input type="radio" name="mode" checked={p.inputMode === "calc"} onChange={() => setBase("inputMode", "calc")} />Calculate from data</label>
@@ -84,7 +87,7 @@ export function ProductForm({ product: p, onChange }: { product: Product; onChan
       <fieldset>
         <legend>Use and end of life</legend>
         <div className="row2">
-          <label>Expected {cat.useNoun}s
+          <label>Expected {pluralUse(cat.useNoun)}
             <input type="number" min={1} step={p.expectedWears >= 10 ? 5 : 1} value={p.expectedWears} onChange={(e) => setBase("expectedWears", Math.max(1, num(e.target.value)))} />
           </label>
           {isTextile(p) ? (
@@ -107,7 +110,7 @@ export function ProductForm({ product: p, onChange }: { product: Product; onChan
             </label>
           </div>
         )}
-        <label>Where it's used
+        <label>Where it’s used
           <select value={p.useCountry} onChange={(e) => setBase("useCountry", e.target.value)}>
             {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
           </select>
@@ -124,6 +127,22 @@ export function ProductForm({ product: p, onChange }: { product: Product; onChan
         <p className="hint">The rest is assumed reused or recycled.</p>
       </fieldset>
     </form>
+  );
+}
+
+/** Keeps the last valid price while the field is empty or zero, so results never use a $0 baseline. */
+function PriceField({ price, onChange }: { price: number; onChange: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  // A price set from elsewhere (new product, loaded design, file) replaces whatever was being typed.
+  useEffect(() => setDraft((d) => (d !== null && Number(d) === price ? d : null)), [price]);
+  const invalid = draft !== null && !(Number(draft) > 0);
+  return (
+    <label>Retail price ($)
+      <input id="price" type="number" min={0.01} step="any" value={draft ?? price} aria-invalid={invalid} aria-describedby={invalid ? "price-error" : undefined}
+        onChange={(e) => { setDraft(e.target.value); if (Number(e.target.value) > 0) onChange(Number(e.target.value)); }}
+        onBlur={() => setDraft(null)} />
+      {invalid && <span id="price-error" className="bad" role="status">Enter a price above $0. Still using ${price}.</span>}
+    </label>
   );
 }
 
@@ -277,7 +296,7 @@ function BomFields({ p, onChange, options }: { p: BomProduct; onChange: (p: Prod
           </div>
         ))}
         <button type="button" className="add" onClick={() => set("parts", [...p.parts, { part: "New part", component: "steel", kg: 0.1 }])}>+ Add part</button>
-        <p className="hint">Name · material · grams. Total {Math.round(total * 1000).toLocaleString()} g.</p>
+        <p className="hint">Each row: part name, material, grams. Total {Math.round(total * 1000).toLocaleString()} g.</p>
       </fieldset>
       <fieldset>
         <legend>Making</legend>

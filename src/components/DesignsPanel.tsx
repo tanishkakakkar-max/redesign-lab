@@ -4,7 +4,8 @@ import { SEGMENTS } from "../data/segments";
 import { applyCitations, type CitationStore } from "../lib/citations";
 import { ideaToLever } from "../lib/edits";
 import { calculateLca, singleScore } from "../lib/lca";
-import { leversFor } from "../lib/categories";
+import { categoryOf, leversFor } from "../lib/categories";
+import { pluralUse } from "../lib/units";
 import { recommend } from "../lib/recommend";
 import type { DesignReport } from "../lib/report";
 import type { Product, PvSettings } from "../lib/types";
@@ -43,6 +44,7 @@ export function DesignsPanel({ report, summary, aiIdeas, critiqueLog, citations,
   const [name, setName] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState("");
   const [pick, setPick] = useState<[string, string]>(["", ""]);
   const [pair, setPair] = useState<[SavedDesign, SavedDesign] | null>(null);
 
@@ -81,6 +83,7 @@ export function DesignsPanel({ report, summary, aiIdeas, critiqueLog, citations,
   }
 
   async function remove(id: string) {
+    setConfirming("");
     await apiFetch(`/api/designs/${id}`, { method: "DELETE" });
     if (pick.includes(id)) { setPick(["", ""]); setPair(null); }
     refresh(true);
@@ -121,7 +124,7 @@ export function DesignsPanel({ report, summary, aiIdeas, critiqueLog, citations,
       {items.length > 0 && (
         <div className="tablewrap">
           <table>
-            <thead><tr><th>Compare</th><th>Name</th><th>Segment</th><th className="r">µPt / wear</th><th>Recommended</th><th className="r">PV</th><th></th></tr></thead>
+            <thead><tr><th>Compare</th><th>Name</th><th>Segment</th><th className="r">µPt per use</th><th>Recommended</th><th className="r">PV</th><th></th></tr></thead>
             <tbody>
               {items.map((d) => (
                 <tr key={d.id}>
@@ -132,11 +135,16 @@ export function DesignsPanel({ report, summary, aiIdeas, critiqueLog, citations,
                   <td><b>{d.name}</b><div className="hint">{d.productName} · {new Date(d.createdAt).toLocaleString()}{d.hasCritique ? " · critique log" : ""}</div></td>
                   <td>{SEGMENTS.find((s) => s.id === d.segmentId)?.name ?? d.segmentId}</td>
                   <td className="num">{d.summary.singleScore_uPt.toFixed(1)}</td>
-                  <td className="lever-note">{d.summary.recommended.join(" · ") || "none"}</td>
+                  <td className="lever-note">{d.summary.recommended.join(" + ") || "none"}</td>
                   <td className="num">{d.summary.perceivedValue == null ? "–" : signed(d.summary.perceivedValue)}</td>
                   <td>
                     <button type="button" className="linkbtn" onClick={async () => onLoad(await load(d.id))}>Load</button>{" "}
-                    <button type="button" className="linkbtn" onClick={() => remove(d.id)}>Delete</button>
+                    {confirming === d.id ? (
+                      <span role="group" aria-label={`Delete ${d.name}?`}>
+                        <button type="button" className="linkbtn bad" onClick={() => remove(d.id)}>Delete permanently</button>{" "}
+                        <button type="button" className="linkbtn" autoFocus onClick={() => setConfirming("")}>Keep</button>
+                      </span>
+                    ) : <button type="button" className="linkbtn" aria-label={`Delete ${d.name}`} onClick={() => setConfirming(d.id)}>Delete</button>}
                   </td>
                 </tr>
               ))}
@@ -157,14 +165,18 @@ export function DesignsPanel({ report, summary, aiIdeas, critiqueLog, citations,
 function Compare({ a, b, citations }: { a: SavedDesign; b: SavedDesign; citations: CitationStore }) {
   const [ea, eb] = useMemo(() => [evaluate(a, citations), evaluate(b, citations)], [a, b, citations]);
   const pct = (x: number, y: number) => (x ? ((y - x) / x) * 100 : 0);
-  const rows: [string, string, string, number | null][] = [
+  const [na, nb] = [categoryOf(a.product).useNoun, categoryOf(b.product).useNoun];
+  const noun = na === nb ? na : "use";
+  const uses = pluralUse(noun);
+  // The last item marks rows where more is better; everywhere else a lower B is the improvement.
+  const rows: [string, string, string, number | null, boolean?][] = [
     ["Segment", ea.seg.name, eb.seg.name, null],
-    ["Wears", String(ea.base.wears), String(eb.base.wears), pct(ea.base.wears, eb.base.wears)],
-    ["EF single score (µPt / wear), as entered", (singleScore(ea.base.perWear) * 1e6).toFixed(1), (singleScore(eb.base.perWear) * 1e6).toFixed(1), pct(singleScore(ea.base.perWear), singleScore(eb.base.perWear))],
-    ["Climate (g CO₂e / wear), as entered", (ea.base.perWear.cc * 1000).toFixed(1), (eb.base.perWear.cc * 1000).toFixed(1), pct(ea.base.perWear.cc, eb.base.perWear.cc)],
+    [`Expected ${uses}`, String(ea.base.wears), String(eb.base.wears), pct(ea.base.wears, eb.base.wears), true],
+    [`EF single score (µPt per ${noun}), as entered`, (singleScore(ea.base.perWear) * 1e6).toFixed(1), (singleScore(eb.base.perWear) * 1e6).toFixed(1), pct(singleScore(ea.base.perWear), singleScore(eb.base.perWear))],
+    [`Climate (g CO₂e per ${noun}), as entered`, (ea.base.perWear.cc * 1000).toFixed(1), (eb.base.perWear.cc * 1000).toFixed(1), pct(ea.base.perWear.cc, eb.base.perWear.cc)],
     ["Blue water (L / unit)", Math.round(ea.base.inventory.total.water).toString(), Math.round(eb.base.inventory.total.water).toString(), pct(ea.base.inventory.total.water, eb.base.inventory.total.water)],
-    ["Recommended redesign", ea.rec?.levers.map((l) => l.name).join(" · ") || "none", eb.rec?.levers.map((l) => l.name).join(" · ") || "none", null],
-    ["EF single score after redesign (µPt / wear)", (singleScore(ea.after.perWear) * 1e6).toFixed(1), (singleScore(eb.after.perWear) * 1e6).toFixed(1), pct(singleScore(ea.after.perWear), singleScore(eb.after.perWear))],
+    ["Recommended redesign", ea.rec?.levers.map((l) => l.name).join(" + ") || "none", eb.rec?.levers.map((l) => l.name).join(" + ") || "none", null],
+    [`EF single score after redesign (µPt per ${noun})`, (singleScore(ea.after.perWear) * 1e6).toFixed(1), (singleScore(eb.after.perWear) * 1e6).toFixed(1), pct(singleScore(ea.after.perWear), singleScore(eb.after.perWear))],
     ["Redesign impact cut", ea.rec ? signedPct(ea.rec.impactCut) : "–", eb.rec ? signedPct(eb.rec.impactCut) : "–", null],
     ["Redesign price", ea.rec ? `$${ea.rec.newPrice.toFixed(2)}` : `$${a.product.retailPrice}`, eb.rec ? `$${eb.rec.newPrice.toFixed(2)}` : `$${b.product.retailPrice}`, null],
     ["Perceived value", ea.rec ? signed(ea.rec.score.value) : "–", eb.rec ? signed(eb.rec.score.value) : "–", null],
@@ -176,15 +188,15 @@ function Compare({ a, b, citations }: { a: SavedDesign; b: SavedDesign; citation
         <table>
           <thead><tr><th>Metric</th><th>A</th><th>B</th><th className="r">B vs A</th></tr></thead>
           <tbody>
-            {rows.map(([k, x, y, d]) => (
+            {rows.map(([k, x, y, d, moreIsBetter]) => (
               <tr key={k}><td>{k}</td><td>{x}</td><td>{y}</td>
-                <td className={`num ${d == null ? "" : d <= 0 ? "good" : "bad"}`}>{d == null ? "" : `${d > 0 ? "+" : ""}${d.toFixed(1)}%`}</td></tr>
+                <td className={`num ${!d ? "" : (d > 0) === !!moreIsBetter ? "good" : "bad"}`}>{d == null ? "" : `${d > 0 ? "+" : ""}${d.toFixed(1)}%`}</td></tr>
             ))}
           </tbody>
         </table>
       </div>
       <details className="group">
-        <summary><span className="gname">All 16 categories, per wear (as entered)</span></summary>
+        <summary><span className="gname">All 16 categories, per {noun} (as entered)</span></summary>
         <div className="tablewrap">
           <table>
             <thead><tr><th>Category</th><th className="r">A</th><th className="r">B</th><th className="r">B vs A</th></tr></thead>

@@ -101,7 +101,7 @@ export function CritiquePanel({ product, segment, settings, levers, citations, o
         real LCA. Accepts after a reject only count if the design changed.
       </p>
 
-      <details className="group">
+      <details className="group" open>
         <summary><span className="gname">Panel</span><span className="hint">five roles from the redesign-critique-loop skill, adapted to this product and segment</span></summary>
         <ul className="personas">
           {(loop?.personas ?? startLoop({ product, segment, settings, pool: levers }).personas).map((p) => (
@@ -153,6 +153,12 @@ export function CritiquePanel({ product, segment, settings, levers, citations, o
   );
 }
 
+/** Over the JND is good for a benefit and bad for a sacrifice; a neutral change is neither. */
+function statusTone(r: ChangeRow) {
+  if (r.direction !== "benefit" && r.direction !== "sacrifice") return "quiet";
+  return (r.direction === "sacrifice") === (r.status === "over") ? "warn" : "good";
+}
+
 function ChangeTable({ rows }: { rows: ChangeRow[] }) {
   if (!rows.length) return <p className="hint">No attribute changes.</p>;
   return (
@@ -166,7 +172,7 @@ function ChangeTable({ rows }: { rows: ChangeRow[] }) {
               <td className="num">{r.changePct === null ? "–" : `${r.changePct > 0 ? "+" : ""}${r.changePct.toFixed(1)}%`}</td>
               <td>{r.direction}</td><td>{r.thresholdLabel}</td>
               <td className={r.assumed ? "cite assumed" : "cite"}>{r.source}</td>
-              <td>{r.status === "n/a" ? "–" : <span className={`chip ${(r.direction === "sacrifice") === (r.status === "over") ? "warn" : "good"}`}>{r.status}</span>}</td>
+              <td>{r.status === "n/a" ? "–" : <span className={`chip ${statusTone(r)}`}>{r.status}</span>}</td>
             </tr>
           ))}
         </tbody>
@@ -205,12 +211,12 @@ function Round({ r, latest, pool }: { r: RoundLog; latest: boolean; pool: Lever[
       <div className="round-head">
         <h3>Round {r.round}</h3>
         <span className={`chip ${rejects ? "warn" : "good"}`}>{rejects ? `${rejects} reject${rejects > 1 ? "s" : ""}` : "All accept"}</span>
-        <span className="hint">PV {signed(r.designSummary.perceivedValue)} · impact {signedPct(r.designSummary.impactCut)} · price {r.designSummary.pricePct >= 0 ? "+" : ""}{r.designSummary.pricePct.toFixed(1)}%</span>
+        <span className="hint meta"><span>PV {signed(r.designSummary.perceivedValue)}</span><span>impact {signedPct(r.designSummary.impactCut)}</span><span>price {r.designSummary.pricePct >= 0 ? "+" : ""}{r.designSummary.pricePct.toFixed(1)}%</span></span>
       </div>
-      <p className="hint">Design: {r.designSummary.levers.map((l) => l.name).join(" · ") || "none"}{r.design.priceOffsetPct ? ` · price offset ${r.design.priceOffsetPct > 0 ? "+" : ""}${r.design.priceOffsetPct} pts` : ""}</p>
+      <p className="hint">Design: {r.designSummary.levers.map((l) => l.name).join(" + ") || "none"}{r.design.priceOffsetPct ? `, price offset ${r.design.priceOffsetPct > 0 ? "+" : ""}${r.design.priceOffsetPct} pts` : ""}</p>
       {r.behaviourNotes.length > 0 && <p className="hint">LCA adjusted for behaviour: {r.behaviourNotes.join(" ")}</p>}
       <details open={latest}>
-        <summary className="hint">Change table ({r.changeTable.length} rows) · JND rule: {r.jnd.ok ? "passes" : "fails"}</summary>
+        <summary className="hint">Change table ({r.changeTable.length} rows), JND rule: {r.jnd.ok ? "passes" : "fails"}</summary>
         <ChangeTable rows={r.changeTable} />
         <p className={`hint ${r.jnd.ok ? "" : "bad"}`}>{r.jnd.reason}</p>
       </details>
@@ -293,7 +299,7 @@ function Final({ f, status, reason, critic }: { f: FinalOutput; status: string; 
       <p className="hint">{reason}{critic ? ` · Critic: ${critic}` : ""}</p>
 
       <h3 className="mt">1. Final redesign</h3>
-      <p>{f.finalRedesign.levers.join(" · ") || "No levers (baseline)"}. Price {f.finalRedesign.priceChangePct >= 0 ? "+" : ""}{f.finalRedesign.priceChangePct.toFixed(1)}% (${f.finalRedesign.newPrice.toFixed(2)}), impact {signedPct(f.finalRedesign.impactCut)} per use.</p>
+      <p>{f.finalRedesign.levers.join(" + ") || "No levers (baseline)"}. Price {f.finalRedesign.priceChangePct >= 0 ? "+" : ""}{f.finalRedesign.priceChangePct.toFixed(1)}% (${f.finalRedesign.newPrice.toFixed(2)}), impact {signedPct(f.finalRedesign.impactCut)} per use.</p>
 
       <h3 className="mt">2. Final change table</h3>
       <ChangeTable rows={f.changeTable} />
@@ -302,7 +308,7 @@ function Final({ f, status, reason, critic }: { f: FinalOutput; status: string; 
       <h3 className="mt">3. Behaviour parameters for the LCA</h3>
       {f.behaviour.length ? (
         <ul className="objections">
-          {f.behaviour.map((b) => <li key={b.key}><b>{b.label}</b>: {b.value} · {b.confidence} confidence · {b.persona}, round {b.round}. {b.reason}{b.feedsLca ? " (fed into the LCA)" : " (reported, not in the LCA)"}</li>)}
+          {f.behaviour.map((b) => <li key={b.key}><b>{b.label}</b>: {b.value} ({b.confidence} confidence, from {b.persona} in round {b.round}). {b.reason}{b.feedsLca ? " (fed into the LCA)" : " (reported, not in the LCA)"}</li>)}
         </ul>
       ) : <p className="hint">No behaviour estimates were made.</p>}
       {f.behaviourNotes.length > 0 && <p className="hint">{f.behaviourNotes.join(" ")}</p>}

@@ -1,6 +1,8 @@
 // Render a DesignReport as a text PDF with jsPDF (browser only). Lazy-loaded so jsPDF stays out
 // of the main bundle until someone exports.
 
+import { categoryOf } from "../lib/categories";
+import { pluralUse } from "../lib/units";
 import type { DesignReport } from "../lib/report";
 import { sci } from "./format";
 
@@ -45,10 +47,11 @@ export async function renderReportPdf(r: DesignReport) {
   text(`Packaging: ${p.packaging}. Transport: ${p.transport.map((l) => `${l.km} km ${l.mode}`).join(", ")}. End of life: ${Math.round(p.eolLandfill * 100)}% landfill, ${Math.round(p.eolIncineration * 100)}% incinerated.`);
   text(`Settings: price JND ${r.settings.priceJnd}%, eco claim threshold ${r.settings.claimThreshold}%, impact measure ${r.settings.impactMetric ?? "ef-single"}.`);
 
-  h2("Life cycle impact (functional unit: one wear)");
-  text(`${r.lca.wears} wears. EF single score ${r.lca.singleScorePerWear_uPt.toFixed(1)} uPt per wear.`);
+  const noun = categoryOf(p).useNoun;
+  h2(`Life cycle impact (functional unit: ${r.lca.functionalUnit})`);
+  text(`${r.lca.wears} ${pluralUse(noun)}. EF single score ${r.lca.singleScorePerWear_uPt.toFixed(1)} uPt per ${noun}.`);
   gap(2);
-  mono(["Category".padEnd(34) + "Unit".padEnd(16) + "Per unit".padStart(12) + "Per wear".padStart(12) + "Score".padStart(8) + "  Basis",
+  mono(["Category".padEnd(34) + "Unit".padEnd(16) + "Per unit".padStart(12) + "Per use".padStart(12) + "Score".padStart(8) + "  Basis",
     ...r.lca.categories.map((c) => clean(c.name).slice(0, 33).padEnd(34) + clean(c.unit).slice(0, 15).padEnd(16) + sci(c.perUnit).padStart(12) + sci(c.perWear).padStart(12) + `${(c.scoreShare * 100).toFixed(1)}%`.padStart(8) + "  " + c.basis)].join("\n"));
   gap(6);
   text("Climate change by stage (kg CO2e per unit):", 9, "bold");
@@ -58,7 +61,7 @@ export async function renderReportPdf(r: DesignReport) {
   h2("Recommended redesign");
   if (r.recommendation) {
     text(`${r.recommendation.levers.join(" + ")}`, 10, "bold");
-    text(`Impact ${(-r.recommendation.impactCut).toFixed(1)}% per wear, price ${r.recommendation.pricePct >= 0 ? "+" : ""}${r.recommendation.pricePct.toFixed(1)}% ($${r.recommendation.newPrice.toFixed(2)}), perceived value ${r.recommendation.perceivedValue.toFixed(2)}.`);
+    text(`Impact ${(-r.recommendation.impactCut).toFixed(1)}% per ${noun}, price ${r.recommendation.pricePct >= 0 ? "+" : ""}${r.recommendation.pricePct.toFixed(1)}% ($${r.recommendation.newPrice.toFixed(2)}), perceived value ${r.recommendation.perceivedValue.toFixed(2)}.`);
     gap(4);
     mono(r.recommendation.equation);
   } else text("No lever adds perceived value at these settings.");

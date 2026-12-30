@@ -5,6 +5,7 @@
 
 import { categoryOf } from "./categories/index.js";
 import { citationLabel, type CitationStore } from "./citations.js";
+import { pluralUse } from "./units.js";
 import { COMPONENTS } from "../data/components.js";
 import { DYE, MATERIALS, PACKAGING, SOLES } from "../data/factors.js";
 import { isBom, isFootwear, isTextile, type LcaResult, type Lever, type PerceptionDim, type Product, type PvScore, type PvSettings } from "./types.js";
@@ -74,7 +75,7 @@ export function buildChangeTable(o: {
   if (Math.abs(o.impactCut) > 1e-9) {
     const c = th.claimThreshold;
     rows.push({
-      key: "eco", attribute: `Impact per wear (${settings.impactMetric === "average" ? "6-indicator average" : "EF single score"})`,
+      key: "eco", attribute: `Impact per ${categoryOf(p).useNoun} (${settings.impactMetric === "average" ? "6-indicator average" : "EF single score"})`,
       baseline: "baseline", redesign: fmtPct(-o.impactCut), changePct: -o.impactCut, direction: o.impactCut > 0 ? "benefit" : "sacrifice",
       threshold: settings.claimThreshold, thresholdLabel: `${settings.claimThreshold}% cut`, source: c ? citationLabel(c) : NO_DATA, assumed: !c,
       status: Math.abs(o.impactCut) > settings.claimThreshold ? "over" : "under",
@@ -85,7 +86,7 @@ export function buildChangeTable(o: {
   if (q.expectedWears !== p.expectedWears) {
     const d = pct(p.expectedWears, q.expectedWears);
     rows.push({
-      key: "wears", attribute: `Expected ${categoryOf(p).useNoun}s`, baseline: String(p.expectedWears), redesign: String(q.expectedWears), changePct: d,
+      key: "wears", attribute: `Expected ${pluralUse(categoryOf(p).useNoun)}`, baseline: String(p.expectedWears), redesign: String(q.expectedWears), changePct: d,
       direction: d > 0 ? "benefit" : "sacrifice", threshold: ASSUMED_JND.wears, thresholdLabel: `${ASSUMED_JND.wears}%`, source: NO_DATA, assumed: true,
       status: Math.abs(d) > ASSUMED_JND.wears ? "over" : "under",
     });

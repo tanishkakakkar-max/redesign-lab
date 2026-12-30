@@ -389,7 +389,7 @@ function withStatus(s: LoopState, designChanged: boolean, stop: boolean): LoopSt
   const ev = evaluate(s);
   const allAccept = last.panel.every((p) => effectiveVerdict(p) !== "reject");
   if (!designChanged && allAccept && ev.impactCut <= 0) {
-    return { ...s, status: "not-worth-it", statusReason: `The panel accepts, but with its behaviour estimates the redesign no longer cuts impact (${(-ev.impactCut).toFixed(1)}% per wear). Keep the baseline or try a different direction.` };
+    return { ...s, status: "not-worth-it", statusReason: `The panel accepts, but with its behaviour estimates the redesign no longer cuts impact (${(-ev.impactCut).toFixed(1)}% per ${categoryOf(s.product).useNoun}). Keep the baseline or try a different direction.` };
   }
   if (!designChanged && allAccept && ev.jnd.ok && ev.score.value > 0) {
     return { ...s, status: "satisfied", statusReason: "Every persona accepts (or logged a trade-off), and every sacrifice is under its JND or outweighed by a benefit over its JND." };

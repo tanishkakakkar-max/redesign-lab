@@ -62,7 +62,7 @@ export function buildReport(opts: {
     segment: { id: opts.segment.id, name: opts.segment.name },
     settings: opts.settings,
     lca: {
-      functionalUnit: "one wear",
+      functionalUnit: `one ${cat.useNoun}`,
       wears: base.wears,
       singleScorePerWear_uPt: singleScore(base.perWear) * 1e6,
       categories: EF_CATEGORIES.map((c) => ({

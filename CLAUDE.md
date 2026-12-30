@@ -48,7 +48,8 @@ src/lib/        PURE engine, no React, no fetch:
   retrieval.ts    chunkPages + BM25 search over research/index.json; citationMatches
   citations.ts    applyCitations / applyThresholdCitations: cited values replace assumed ones (never mutate)
   *.test.ts       hand-calculated fixtures (tee, sneaker) + behaviour tests
-src/components/ React UI (ProductForm, UploadPanel, ImpactPanel, LeverTable, BrainstormPanel, RecommendationPanel, WhatIfPanel, CritiquePanel,
+src/components/ React UI, one page per section: pages.tsx = page list, hash routing (#/impact), nav; App.tsx keeps every page
+                mounted (hidden) so critique and what-if state survives switching (ProductForm, UploadPanel, ImpactPanel, LeverTable, BrainstormPanel, RecommendationPanel, WhatIfPanel, CritiquePanel,
                 EvidencePanel, DesignsPanel + reportPdf.ts)
 server/         claude.ts = askClaude() (max_tokens/effort/stop-reason handling for every Claude call)
                 Express API. app.ts = createApp() with all routes (/api/health, /api/critique, /api/brainstorm,

@@ -1,18 +1,20 @@
+import { useState } from "react";
 import { EF_CATEGORIES, EF_GROUPS, EF_SOURCE } from "../data/ef";
 import { isPlaceholder } from "../data/factors";
 import { categoryOf } from "../lib/categories";
 import { hotspots, singleScore, stagesOf, weightedScores } from "../lib/lca";
+import { pluralUse } from "../lib/units";
 import { citation, efQuality, usedSources } from "../lib/sources";
 import type { LcaResult, Product } from "../lib/types";
 import { sci, STAGE_COLORS } from "./format";
+import { Figure, type Measure, StageExplorer } from "./visuals";
 
 const BASIS_LABEL = { direct: "from factors", converted: "converted (placeholder)", proxy: "proxy (placeholder)" };
 
 export function ImpactPanel({ product, result }: { product: Product; result: LcaResult }) {
-  const hs = hotspots(result);
+  const [measure, setMeasure] = useState<Measure>("score");
   const STAGES = stagesOf(product);
   const cat = categoryOf(product);
-  const used = usedSources(product);
   const quality = efQuality(product);
   const weighted = weightedScores(result.perWear);
   const score = singleScore(result.perWear);
@@ -22,32 +24,39 @@ export function ImpactPanel({ product, result }: { product: Product; result: Lca
 
   return (
     <>
-      <section className="panel sec" aria-labelledby="h-lca">
+      <section className="hero" aria-labelledby="h-lca">
         <h2 id="h-lca">Life cycle impact</h2>
         <p className="lede">
-          {product.name} ({cat.name.toLowerCase()}, one {cat.unit}, {Math.round(cat.massKg(product) * 1000)} g), cradle-to-grave over {result.wears.toLocaleString()} {cat.useNoun}s. Functional unit: one {cat.useNoun}.
+          {product.name} ({cat.name.toLowerCase()}, one {cat.unit}, {Math.round(cat.massKg(product) * 1000)} g), cradle-to-grave over {result.wears.toLocaleString()} {pluralUse(cat.useNoun)}. Functional unit: one {cat.useNoun}.
           {product.inputMode === "known" && " Climate is calibrated to your number; other categories are modelled."}
         </p>
         <div className="kpis">
-          <div className="kpi"><b>{result.total.cc.toFixed(2)}</b><span>kg CO₂e per {cat.unit}</span></div>
-          <div className="kpi"><b>{(result.perWear.cc * 1000).toFixed(0)} g</b><span>CO₂e per {cat.useNoun}</span></div>
-          <div className="kpi"><b>{Math.round(result.inventory.total.water)} L</b><span>blue water per {cat.unit}</span></div>
-          <div className="kpi" title={`${EF_SOURCE.source}. Sum over 16 categories of impact × normalisation × weight.`}>
-            <b>{(score * 1e6).toFixed(1)} µPt</b><span>EF single score per {cat.useNoun}</span>
-          </div>
+          <button type="button" className="kpi" title="Click to see it by stage" onClick={() => setMeasure("cc")}><b><Figure value={result.total.cc} format={(v) => v.toFixed(2)} /></b><span>kg CO₂e per {cat.unit}</span></button>
+          <button type="button" className="kpi" title="Click to see it by stage" onClick={() => setMeasure("cc")}><b><Figure value={result.perWear.cc * 1000} format={(v) => `${v.toFixed(result.perWear.cc < 0.01 ? 2 : 0)} g`} /></b><span>CO₂e per {cat.useNoun}</span></button>
+          <button type="button" className="kpi" title="Click to see it by stage" onClick={() => setMeasure("water")}><b><Figure value={result.inventory.total.water} format={(v) => `${Math.round(v).toLocaleString()} L`} /></b><span>blue water per {cat.unit}</span></button>
+          <button type="button" className="kpi" onClick={() => setMeasure("score")} title={`Click to see it by stage.\n${EF_SOURCE.source}. Sum over 16 categories of impact × normalisation × weight.`}>
+            <b><Figure value={score * 1e6} format={(v) => `${v.toFixed(score * 1e6 < 1 ? 3 : 1)} µPt`} /></b><span>EF single score per {cat.useNoun}</span>
+          </button>
         </div>
+      </section>
+
+      <StageExplorer product={product} result={result} measure={measure} setMeasure={setMeasure} />
+
+      <section className="panel sec" aria-labelledby="h-cats">
+        <h2 id="h-cats">All 16 impact categories</h2>
+        <p className="lede">Open a group to see each category and which stages it comes from.</p>
         <div className="legend">
           {STAGES.map((s) => <span key={s.key}><i style={{ background: STAGE_COLORS[s.key] }} />{s.name}</span>)}
         </div>
 
-        {EF_GROUPS.map((g, gi) => {
+        {EF_GROUPS.map((g) => {
           const cats = EF_CATEGORIES.filter((c) => c.group === g);
           const groupShare = cats.reduce((a, c) => a + weighted[c.key], 0) / (score || 1);
           return (
-            <details key={g} className="group" open={gi === 0}>
+            <details key={g} className="group">
               <summary>
                 <span className="gname">{g}</span>
-                <span className="hint">{cats.length} categor{cats.length > 1 ? "ies" : "y"} · {(groupShare * 100).toFixed(0)}% of single score</span>
+                <span className="hint">{cats.length} categor{cats.length > 1 ? "ies" : "y"}, {(groupShare * 100).toFixed(0)}% of single score</span>
               </summary>
               <div className="tablewrap">
                 <table>
@@ -93,14 +102,20 @@ export function ImpactPanel({ product, result }: { product: Product; result: Lca
         <p className="hint mt8">
           Single score uses {EF_SOURCE.source}. Largest contributors: {sortedContrib.slice(0, 3).map((c) => c.name.toLowerCase()).join(", ")}.{" "}
           <b className="warn">{(estimatedShare * 100).toFixed(0)}% of the single score comes from categories estimated by placeholder conversion or proxy</b>;
-          the other {(100 - estimatedShare * 100).toFixed(0)}% is computed from the factors, which still include some placeholders (see Data sources).
+          the other {(100 - estimatedShare * 100).toFixed(0)}% is computed from the factors, which still include some placeholders (see <a href="#/sources">Data sources</a>).
         </p>
       </section>
+    </>
+  );
+}
 
+export function SourcesPanel({ product }: { product: Product }) {
+  const used = usedSources(product);
+  return (
       <section className="panel sec" aria-labelledby="h-src">
         <h2 id="h-src">Data sources</h2>
         <p className="lede">
-          Every factor behind this result. Hover a category row above to see its formula and inputs. Factors marked
+          Every factor behind this result. Hover a category row on the <a href="#/impact">Impact</a> page to see its formula and inputs. Factors marked
           placeholder have no citable figure yet.
         </p>
         <ul className="sources">
@@ -125,7 +140,15 @@ export function ImpactPanel({ product, result }: { product: Product; result: Lca
           })}
         </ul>
       </section>
+  );
+}
 
+export function HotspotsPanel({ product, result }: { product: Product; result: LcaResult }) {
+  const hs = hotspots(result);
+  const STAGES = stagesOf(product);
+  const weighted = weightedScores(result.perWear);
+  const sortedContrib = [...EF_CATEGORIES].sort((a, b) => weighted[b.key] - weighted[a.key]);
+  return (
       <section className="panel sec" aria-labelledby="h-hot">
         <h2 id="h-hot">Hotspots</h2>
         <p className="lede">The largest stage in the categories that weigh most in the single score. This is where a redesign moves the needle.</p>
@@ -141,6 +164,5 @@ export function ImpactPanel({ product, result }: { product: Product; result: Lca
           })}
         </ul>
       </section>
-    </>
   );
 }

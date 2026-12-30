@@ -112,7 +112,7 @@ export function EvidencePanel({ levers, settings, citations, status, onSaved }: 
                   <div className="hint"><b>{h.chunk.title}</b>, p. {h.chunk.page} · relevance {h.score.toFixed(1)}</div>
                   <p>{h.chunk.text.length > 600 ? h.chunk.text.slice(0, 600) + "…" : h.chunk.text}</p>
                   <button type="button" className="linkbtn" onClick={() => save({ paper: h.chunk.title, page: h.chunk.page, quote: h.chunk.text.slice(0, 160) })}>
-                    Cite this passage (keep current value)
+                    Cite, keep current value
                   </button>
                 </li>
               ))}
