@@ -11,7 +11,7 @@ function stored(): string {
 function ask(): Promise<string | null> {
   // One prompt even when several requests hit 401 at once.
   asking ??= Promise.resolve().then(() => {
-    const code = window.prompt("This deployment needs an access code to use Claude and saved designs.\nAccess code:");
+    const code = window.prompt("Claude and saved designs need an access code. No code? Press Cancel to carry on without them.\nAccess code:");
     if (code) { try { localStorage.setItem(KEY, code); } catch { /* private mode: keep for this request only */ } }
     setTimeout(() => { asking = null; }, 0);
     return code || null;

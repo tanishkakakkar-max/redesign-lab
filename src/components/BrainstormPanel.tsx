@@ -21,7 +21,7 @@ export function BrainstormPanel({ product, levers, onIdeas, state, aiLevers }: {
       if (!r.ok) throw new Error(j.error ?? `Server returned ${r.status}`);
       onIdeas({ ideas: [...state.ideas, ...j.accepted], rejected: [...j.rejected, ...state.rejected].slice(0, 20) });
     } catch (e) {
-      setError((e as Error).message.includes("fetch") ? "API server not running." : (e as Error).message);
+      setError((e as Error).message.includes("fetch") ? "Couldn’t reach the server. Try again in a moment." : (e as Error).message);
     } finally { setBusy(false); }
   }
 

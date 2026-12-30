@@ -13,8 +13,12 @@ import { signed, signedPct } from "./format";
 
 type Mode = "interactive" | "auto";
 
+/** The visitor has no access code, so Claude is off limits for this run. */
+class NoAccess extends Error {}
+
 async function serverCritic(req: CritiqueRequest): Promise<CritiqueResponse & { critic?: "claude" | "offline"; warning?: string }> {
   const res = await apiFetch("/api/critique", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req) });
+  if (res.status === 401) throw new NoAccess();
   if (!res.ok) throw new Error(`Critique server returned ${res.status}`);
   return res.json();
 }
@@ -43,18 +47,21 @@ export function CritiquePanel({ product, segment, settings, levers, citations, o
   const [source, setSource] = useState("");
   const [error, setError] = useState("");
   const usedRef = useRef("");
+  const builtInRef = useRef(false); // set once a visitor skips the access code, so later rounds do not ask again
 
   // Inputs changed: the old loop no longer describes this product.
   useEffect(() => { setLoop(null); setError(""); }, [product, segment, settings, levers]);
 
   const critic: Critic = async (req) => {
+    if (builtInRef.current) return offlineCritic(req);
     try {
       const r = await serverCritic(req);
-      usedRef.current = r.critic === "claude" ? "Claude" : "offline critic (no API key on the server)";
+      usedRef.current = r.critic === "claude" ? "Claude" : "built-in critic (Claude is not set up on this server)";
       if (r.warning) setError(r.warning);
       return r;
-    } catch {
-      usedRef.current = "offline critic (API server not running)";
+    } catch (e) {
+      builtInRef.current = e instanceof NoAccess;
+      usedRef.current = builtInRef.current ? "built-in critic (Claude needs an access code)" : "built-in critic (Claude could not be reached)";
       return offlineCritic(req);
     }
   };
@@ -65,7 +72,7 @@ export function CritiquePanel({ product, segment, settings, levers, citations, o
   }
 
   async function start() {
-    setRunning(true); setError("");
+    setRunning(true); setError(""); builtInRef.current = false;
     try {
       let s = startLoop({ product, segment, settings, pool: levers, roundLimit, citations });
       setLoop(s);
